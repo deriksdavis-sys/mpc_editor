@@ -268,3 +268,19 @@ body.lv input[type="radio"] {
     height: 1.2em;
     vertical-align: middle;
 }
+
+/* File panel: at large sizes the fixed-height panel left almost no room for
+   the file list, and the filter and "New Folder" bars covered the files.
+   In low-vision mode the panel is wider and grows with its content; the page
+   scrolls up and down instead (side-scroll stays off). */
+body.lv .browser-layout {
+    height: auto;
+    min-height: calc(100vh - 110px);
+    overflow: visible;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+}
+body.lv .browser-layout.panel-collapsed {
+    grid-template-columns: calc(32px * var(--ui-scale, 1)) minmax(0, 1fr);
+}
+body.lv .browser-panel { overflow: visible; }
+body.lv #file-nav { flex: none; overflow: visible; }

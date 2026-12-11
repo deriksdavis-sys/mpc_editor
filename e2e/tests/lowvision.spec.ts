@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { setWorkspace } from './helpers';
+import { setWorkspace, setupWorkspace, cleanupWorkspace, scanWorkspace, waitForHtmxOrTimeout } from './helpers';
 
 // Low-vision mode (Task 3). The server keeps settings in the user's real
 // database, so afterAll puts low-vision mode back to its default (on, 28 px).
@@ -39,6 +39,54 @@ test.afterAll(async ({ request }) => {
   fs.rmSync(workspace, { recursive: true, force: true });
 });
 
+// offScreen lists visible elements that reach past the left or right edge
+// of the window, outside any box that scrolls (or clips) on its own, such as
+// the step grid's box. It does not use the page's scroll width: body.lv has
+// overflow-x hidden, so the page never scrolls and the width always "fits".
+async function offScreen(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const w = window.innerWidth;
+    const out: string[] = [];
+    const ownBox = (el: Element): boolean => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const ox = getComputedStyle(a).overflowX;
+        if (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') return true;
+      }
+      return false;
+    };
+    for (const el of Array.from(document.body.querySelectorAll('*'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || cs.position === 'fixed') continue;
+      if ((r.right > w + 1 || r.left < -1) && !ownBox(el)) {
+        out.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${(el as HTMLElement).className} ` +
+          `left ${Math.round(r.left)} right ${Math.round(r.right)} (window ${w})`);
+      }
+    }
+    return out;
+  });
+}
+
+// clippedText lists elements under selector whose own text is cut off
+// (wider than the element, with overflow hidden or clip).
+async function clippedText(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    for (const root of Array.from(document.querySelectorAll(sel))) {
+      for (const el of [root, ...Array.from(root.querySelectorAll('*'))] as HTMLElement[]) {
+        const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent!.trim() !== '');
+        if (!hasText || el.clientWidth === 0) continue;
+        const ox = getComputedStyle(el).overflowX;
+        if ((ox === 'hidden' || ox === 'clip') && el.scrollWidth > el.clientWidth + 1) {
+          out.push(`${el.tagName.toLowerCase()}.${el.className} "${el.textContent!.trim().slice(0, 30)}"`);
+        }
+      }
+    }
+    return out;
+  }, selector);
+}
+
 test('low-vision at 72px has no page side-scroll', async ({ page }) => {
   await setWorkspace(page, workspace);
   await setLowVision(page, true, 72);
@@ -46,9 +94,18 @@ test('low-vision at 72px has no page side-scroll', async ({ page }) => {
 
   await expect(page.locator('body')).toHaveClass(/\blv\b/);
 
-  const pageFits = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth);
-  expect(pageFits, 'page scrolls sideways').toBeTruthy();
+  // The measure must be able to fail: a too-wide element outside the grid is found.
+  await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.id = 'lv-test-wide';
+    d.style.width = '4000px';
+    d.style.height = '10px';
+    document.querySelector('.sequence-content')!.prepend(d);
+  });
+  expect((await offScreen(page)).some(x => x.includes('lv-test-wide')), 'offScreen misses a 4000px element').toBeTruthy();
+  await page.evaluate(() => document.getElementById('lv-test-wide')!.remove());
+
+  expect(await offScreen(page), 'elements past the window edge (cannot be reached)').toEqual([]);
 
   const gridScrollsItself = await page.evaluate(() => {
     const el = document.getElementById('seq-grid-scroll')!;
@@ -56,11 +113,27 @@ test('low-vision at 72px has no page side-scroll', async ({ page }) => {
   });
   expect(gridScrollsItself, 'step grid does not scroll inside its own box').toBeTruthy();
 
-  const titleFits = await page.evaluate(() => {
-    const el = document.querySelector('.sequence-title') as HTMLElement;
-    return !!el && el.scrollWidth <= el.clientWidth;
-  });
-  expect(titleFits, 'header title is cut off').toBeTruthy();
+  expect(await clippedText(page, '.sequence-header, .app-header'), 'header text cut off').toEqual([]);
+});
+
+test('low-vision at 72px: program page header and pad grid fit', async ({ page }) => {
+  const pgmWs = await setupWorkspace();
+  try {
+    await setWorkspace(page, pgmWs);
+    await setLowVision(page, true, 72);
+    await scanWorkspace(page);
+    await page.goto('/');
+    const pgmEntry = page.locator('#file-nav .browser-entry', { hasText: '.pgm' }).first();
+    const htmxDone = waitForHtmxOrTimeout(page);
+    await pgmEntry.click();
+    await htmxDone;
+    await page.locator('.pad-btn').first().waitFor();
+
+    expect(await offScreen(page), 'elements past the window edge (cannot be reached)').toEqual([]);
+    expect(await clippedText(page, '.app-header, #pad-grid'), 'header or pad text cut off').toEqual([]);
+  } finally {
+    await cleanupWorkspace(pgmWs);
+  }
 });
 
 test('normal mode is unchanged', async ({ page }) => {
