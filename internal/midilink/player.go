@@ -70,6 +70,10 @@ type PlayStatus struct {
 
 // Player plays one sequence at a time to a MIDI output.
 type Player struct {
+	// playMu is held through all of Play and Stop, so two Plays at once
+	// (a double-click, or Claude and the page together) cannot both start a
+	// playback and leave one that Stop cannot reach.
+	playMu   sync.Mutex
 	mu       sync.Mutex
 	out      midiport.Out
 	stop     chan struct{} // closed to stop the running playback
@@ -95,7 +99,9 @@ func (p *Player) Play(s *seq.Sequence, defaultChannel int) error {
 	if s == nil {
 		return errors.New("midi: no sequence")
 	}
-	p.Stop()
+	p.playMu.Lock()
+	defer p.playMu.Unlock()
+	p.stopLocked()
 
 	sched := Schedule(s, defaultChannel)
 	channels := map[byte]bool{}
@@ -109,16 +115,19 @@ func (p *Player) Play(s *seq.Sequence, defaultChannel int) error {
 	p.playing = true
 	p.start = time.Now()
 	p.sequence = s
-	p.sounding = map[[2]byte]bool{}
+	sounding := map[[2]byte]bool{}
+	p.sounding = sounding
 	p.channels = channels
 	stop, done, start := p.stop, p.done, p.start
 	p.mu.Unlock()
 
-	go p.run(sched, start, stop, done)
+	go p.run(sched, start, stop, done, sounding)
 	return nil
 }
 
-func (p *Player) run(sched []Timed, start time.Time, stop, done chan struct{}) {
+// run sends sched in time. sounding is this playback's own record of notes
+// now on (Stop reads it after run has ended).
+func (p *Player) run(sched []Timed, start time.Time, stop, done chan struct{}, sounding map[[2]byte]bool) {
 	defer close(done)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
@@ -141,9 +150,9 @@ func (p *Player) run(sched []Timed, start time.Time, stop, done chan struct{}) {
 		_ = p.out.Send(t.Msg)
 		key := [2]byte{t.Msg[0] & 0x0F, t.Msg[1]}
 		if t.Msg[0]&0xF0 == 0x90 {
-			p.sounding[key] = true
+			sounding[key] = true
 		} else {
-			delete(p.sounding, key)
+			delete(sounding, key)
 		}
 		p.mu.Unlock()
 	}
@@ -156,6 +165,13 @@ func (p *Player) run(sched []Timed, start time.Time, stop, done chan struct{}) {
 // "all notes off" (CC 123) on every channel the sequence uses. Stop when
 // nothing has played does nothing.
 func (p *Player) Stop() {
+	p.playMu.Lock()
+	defer p.playMu.Unlock()
+	p.stopLocked()
+}
+
+// stopLocked is Stop for callers that hold playMu.
+func (p *Player) stopLocked() {
 	p.mu.Lock()
 	stop, done := p.stop, p.done
 	p.stop, p.done = nil, nil

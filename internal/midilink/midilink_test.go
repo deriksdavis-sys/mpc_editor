@@ -140,3 +140,36 @@ func TestPlayerPlaysToTheEnd(t *testing.T) {
 		t.Errorf("sent % x, want note-on then note-off", msgs)
 	}
 }
+
+// Two Play calls at the same time (a double-click, or Claude and the page
+// together) must not leave a playback that Stop cannot reach.
+func TestPlayerConcurrentPlayThenStopSilences(t *testing.T) {
+	out := &fakeOut{}
+	p := NewPlayer(out)
+	s := &seq.Sequence{BPM: 960, Bars: 4}
+	s.Tracks[0] = seq.Track{Index: 0, MIDIChannel: 0}
+	for i := range 64 { // one note every 24 ticks (15.6 ms at 960 BPM): about 1 s in all
+		s.Events = append(s.Events, seq.Event{Tick: uint32(i * 24), Track: 0, Type: seq.EventNoteOn,
+			Note: 36, Velocity: 100, Duration: 6})
+	}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = p.Play(s, 10)
+		}()
+	}
+	wg.Wait()
+	p.Stop()
+	after := len(out.all())
+	time.Sleep(300 * time.Millisecond)
+	for _, m := range out.all()[after:] {
+		if m[0]&0xF0 == 0x90 {
+			t.Fatalf("note-on % x arrived after Stop: a playback was left running", m)
+		}
+	}
+	if p.Status().Playing {
+		t.Error("Status().Playing = true after Stop")
+	}
+}
