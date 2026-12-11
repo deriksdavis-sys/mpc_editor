@@ -52,6 +52,8 @@ This fork adds:
 - **MIDI link to the MPC** (Settings, Windows): see which pads are hit, and play sequences on the MPC with **Play on MPC**.
 - **`mpc_editor mcp`**: an MCP server so Claude can read sequences and programs as text, see what was played, name sounds, and play sequences on the MPC. See [`internal/mcpserver/README.md`](internal/mcpserver/README.md).
 
+To build `mpc_editor.exe` on Windows, double-click `build-windows.cmd` (no `make` needed).
+
 The step-by-step guide for this PC is `docs/mpc-editor-windows.md` in the parent project (`C:\Tools\Claude\MPC1000_ASR10`).
 
 

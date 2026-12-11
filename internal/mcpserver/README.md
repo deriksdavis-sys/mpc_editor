@@ -10,7 +10,7 @@ The editor's MCP mode: `mpc_editor mcp [--workspace DIR] [--editor URL]` runs a 
 - Tool calls run one at a time.
 - Every path from Claude goes through `Tools.Resolve`, which refuses anything outside the workspace, also through symbolic links or `..\` (backslashes count as separators on every system).
 - No tool changes MPC files; each tool description says so. `name_sound` writes only to the editor's database.
-- The live tools call the running editor (`--editor`, default `http://127.0.0.1:8080`) with a 3-second limit. When it is not running they answer "The MPC Editor is not running. Start mpc_editor.exe first." They send full paths, because the editor resolves relative paths against its own workspace; if the editor refuses a path, the answer says the two workspaces differ.
+- The live tools call the running editor (`--editor`, default `http://127.0.0.1:8080`; if the editor runs with another `PORT`, pass the matching `--editor`) with a 3-second limit. When it is not running they answer "The MPC Editor is not running. Start mpc_editor.exe first." They send full paths, because the editor resolves relative paths against its own workspace; if the editor refuses a path, the answer says the two workspaces differ.
 
 ## Tools
 
