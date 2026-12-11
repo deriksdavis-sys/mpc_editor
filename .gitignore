@@ -1,5 +1,6 @@
 # Binaries
 /mpc_editor
+/mpc_editor.exe
 *.exe
 *.dll
 *.so

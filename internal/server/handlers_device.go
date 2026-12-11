@@ -244,6 +244,7 @@ func (s *Server) deviceRoot(root string) (string, error) {
 
 // isWithin reports whether target is the same as base or a child of it.
 func isWithin(target, base string) bool {
+	target, base = filepath.Clean(target), filepath.Clean(base) // "/" → "\" on Windows
 	return target == base || strings.HasPrefix(target, base+string(filepath.Separator))
 }
 

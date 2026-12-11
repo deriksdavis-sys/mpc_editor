@@ -73,7 +73,9 @@ func (s *Server) resolveAbsDir(workspace, dir string) (string, error) {
 	switch {
 	case dir == "":
 		absDir = workspace
-	case filepath.IsAbs(dir):
+	case filepath.IsAbs(dir) || strings.HasPrefix(dir, "/") || strings.HasPrefix(dir, `\`):
+		// On Windows "/tmp" has no drive letter, so IsAbs is false; it is still
+		// rooted and must not be joined into the workspace.
 		absDir = dir
 	default:
 		absDir = filepath.Join(workspace, dir)
