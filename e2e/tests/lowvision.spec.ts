@@ -70,10 +70,11 @@ test('normal mode is unchanged', async ({ page }) => {
   await openSequence(page);
   await expect(page.locator('body')).not.toHaveClass(/\blv\b/);
   // Baseline taken on the upstream commit (no low-vision code), see Task 3.
-  // Controls added later on purpose (Task 4 track picker) are hidden, so the
+  // Controls added later on purpose (Task 4 track picker, Task 9 MPC buttons) are hidden, so the
   // rest of the page must still match upstream.
   await page.addStyleTag({
-    content: '#seq-track-select, label[for="seq-track-select"] { visibility: hidden !important; }',
+    content: '#seq-track-select, label[for="seq-track-select"], #seq-mpc-play, #seq-mpc-stop, .seq-mpc-sep' +
+      ' { visibility: hidden !important; }',
   });
   await expect(page).toHaveScreenshot('sequence-normal-mode.png', { fullPage: true, maxDiffPixels: 50 });
 });
