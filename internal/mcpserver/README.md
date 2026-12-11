@@ -6,7 +6,8 @@ The editor's MCP mode: `mpc_editor mcp [--workspace DIR] [--editor URL]` runs a 
 
 ## Safety
 
-- The workspace comes from `--workspace`, else the editor's saved workspace. It must exist, and it must **not** be on a removable drive (the MPC's card): Claude works on copies on the PC (`ResolveWorkspace`, `IsRemovable`).
+- The workspace comes from `--workspace`, else the editor's saved workspace, read again before each tool call (`WorkspaceSource`), so a Settings change works without a restart. It must exist, and it must **not** be on a removable drive (the MPC's card): Claude works on copies on the PC (`ResolveWorkspace`, `IsRemovable`). The server starts even when the workspace is not usable; each tool then answers with the reason, so Claude can tell the user.
+- Tool calls run one at a time.
 - Every path from Claude goes through `Tools.Resolve`, which refuses anything outside the workspace, also through symbolic links or `..\` (backslashes count as separators on every system).
 - No tool changes MPC files; each tool description says so. `name_sound` writes only to the editor's database.
 - The live tools call the running editor (`--editor`, default `http://127.0.0.1:8080`) with a 3-second limit. When it is not running they answer "The MPC Editor is not running. Start mpc_editor.exe first." They send full paths, because the editor resolves relative paths against its own workspace; if the editor refuses a path, the answer says the two workspaces differ.

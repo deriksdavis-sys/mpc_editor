@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/maxgarvey/mpc_editor/internal/pgm"
 	"github.com/maxgarvey/mpc_editor/internal/seq"
@@ -29,6 +30,12 @@ type Tools struct {
 	EditorURL string       // running editor, for the live tools (Task 11)
 	HTTP      *http.Client // client for EditorURL
 	DB        *sql.DB      // editor database (sound names)
+
+	// Refresh, when set, finds the workspace again before each tool call
+	// (see WorkspaceSource), so a Settings change works without a restart.
+	Refresh func() (string, error)
+
+	mu sync.Mutex // one tool call at a time
 
 	loadedProgram string // program the user said is loaded on the MPC (what_was_played)
 }

@@ -97,16 +97,37 @@ func TestMCPToolsOverProtocol(t *testing.T) {
 	}
 }
 
-func TestMainErrors(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("USERPROFILE", home) // keep the user's real database untouched
-	t.Setenv("HOME", home)
+func TestMainBadFlag(t *testing.T) {
 	var stderr bytes.Buffer
 	if code := Main([]string{"--nope"}, &stderr); code != 2 {
 		t.Errorf("bad flag exit = %d, want 2", code)
 	}
-	stderr.Reset()
-	if code := Main(nil, &stderr); code != 1 || !strings.Contains(stderr.String(), msgSetWorkspace) {
-		t.Errorf("no workspace exit = %d, stderr %q", code, stderr.String())
+}
+
+// The server starts even without a usable workspace; each tool call reads
+// the workspace again and answers with the reason when it is not usable, so
+// Claude can tell the user, and a later Settings change works at once.
+func TestToolsFollowWorkspaceSetting(t *testing.T) {
+	saved := ""
+	good := workspaceWith(t, "seq/BasicDrumsSeq.SEQ").Workspace
+	tools := &Tools{Refresh: WorkspaceSource("", func() string { return saved })}
+	cs := connect(t, tools)
+
+	out, isErr := call(t, cs, "list_sequences", nil)
+	if !isErr || out != msgSetWorkspace {
+		t.Errorf("no workspace: %q (error %v), want %q", out, isErr, msgSetWorkspace)
+	}
+	saved = good
+	out, isErr = call(t, cs, "list_sequences", nil)
+	if isErr || !strings.Contains(out, "BasicDrumsSeq.SEQ") {
+		t.Errorf("after setting the workspace: %q (error %v)", out, isErr)
+	}
+}
+
+func TestWorkspaceSourceFlagWins(t *testing.T) {
+	dir := t.TempDir()
+	src := WorkspaceSource(dir, func() string { return "" })
+	if got, err := src(); err != nil || got != dir {
+		t.Errorf("flag workspace = %q, %v", got, err)
 	}
 }

@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -66,13 +65,35 @@ func text(s string, err error) (*mcp.CallToolResult, any, error) {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}, nil, nil
 }
 
+// WorkspaceSource returns the function that finds the workspace for each
+// tool call: the --workspace flag when set, else the editor's saved
+// preference at the time of the call.
+func WorkspaceSource(flagValue string, saved func() string) func() (string, error) {
+	return func() (string, error) { return ResolveWorkspace(flagValue, saved()) }
+}
+
+// do runs one tool call: one at a time, after reading the workspace again
+// (when Refresh is set). A workspace error becomes the tool's answer.
+func (t *Tools) do(fn func() (string, error)) (*mcp.CallToolResult, any, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.Refresh != nil {
+		ws, err := t.Refresh()
+		if err != nil {
+			return text("", err)
+		}
+		t.Workspace = ws
+	}
+	return text(fn())
+}
+
 // Register adds the reading tools to srv.
 func Register(srv *mcp.Server, t *Tools) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_sequences",
 		Description: "List the MPC 1000 sequences (.SEQ files) in the workspace with tempo, bars and tracks." + readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listSequencesIn) (*mcp.CallToolResult, any, error) {
-		return text(t.ListSequences())
+		return t.do(func() (string, error) { return t.ListSequences() })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "read_sequence",
@@ -80,20 +101,20 @@ func Register(srv *mcp.Server, t *Tools) {
 			"position as bar.beat.tick (96 ticks per beat, as on the MPC screen), track, pad and sample, note, velocity, length. " +
 			"Shows 8 bars unless from_bar/to_bar say otherwise." + readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in readSequenceIn) (*mcp.CallToolResult, any, error) {
-		return text(t.ReadSequence(in.Path, in.Track, in.FromBar, in.ToBar))
+		return t.do(func() (string, error) { return t.ReadSequence(in.Path, in.Track, in.FromBar, in.ToBar) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "show_grid",
 		Description: "Draw an MPC 1000 sequence as a text step grid: one row per pad, one column per step, " +
 			"X = loud, x = soft, . = no note, | = bar line. Shows 8 bars unless from_bar/to_bar say otherwise." + readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in showGridIn) (*mcp.CallToolResult, any, error) {
-		return text(t.ShowGrid(in.Path, in.Track, in.FromBar, in.ToBar, in.Division))
+		return t.do(func() (string, error) { return t.ShowGrid(in.Path, in.Track, in.FromBar, in.ToBar, in.Division) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "read_program",
 		Description: "List an MPC 1000 program's 64 pads (A1-D16) with each pad's MIDI note and its samples." + readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in readProgramIn) (*mcp.CallToolResult, any, error) {
-		return text(t.ReadProgram(in.Path))
+		return t.do(func() (string, error) { return t.ReadProgram(in.Path) })
 	})
 }
 
@@ -106,7 +127,7 @@ func RegisterLive(srv *mcp.Server, t *Tools) {
 			"Needs the MPC Editor running with its MIDI input set. If the program is unknown, ask the user which program is loaded " +
 			"and pass it as program. It does not change files.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in whatWasPlayedIn) (*mcp.CallToolResult, any, error) {
-		return text(t.WhatWasPlayed(in.N, in.Program))
+		return t.do(func() (string, error) { return t.WhatWasPlayed(in.N, in.Program) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "name_sound",
@@ -114,26 +135,26 @@ func RegisterLive(srv *mcp.Server, t *Tools) {
 			"later by that name. kind sample (default) saves the sample, program and pad; kind program saves the program. " +
 			"It saves to the editor's database only; it does not change MPC files.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in nameSoundIn) (*mcp.CallToolResult, any, error) {
-		return text(t.NameSound(in.Name, in.Kind))
+		return t.do(func() (string, error) { return t.NameSound(in.Name, in.Kind) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_sounds",
 		Description: "List every sound name saved with name_sound, with its sample or program and pad. It does not change files.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listSoundsIn) (*mcp.CallToolResult, any, error) {
-		return text(t.ListSounds())
+		return t.do(func() (string, error) { return t.ListSounds() })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "play_sequence",
 		Description: "Play a workspace sequence on the MPC 1000 over MIDI, with the MPC's own sounds. Needs the MPC Editor " +
 			"running with its MIDI output set. It does not change files.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in playSequenceIn) (*mcp.CallToolResult, any, error) {
-		return text(t.PlaySequence(in.Path))
+		return t.do(func() (string, error) { return t.PlaySequence(in.Path) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "stop_playback",
 		Description: "Stop play_sequence and send all-notes-off to the MPC. It does not change files.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ stopPlaybackIn) (*mcp.CallToolResult, any, error) {
-		return text(t.StopPlayback())
+		return t.do(func() (string, error) { return t.StopPlayback() })
 	})
 }
 
@@ -150,32 +171,40 @@ func Main(args []string, stderr io.Writer) int {
 		return 2
 	}
 
-	var saved string
+	var queries *db.Queries
 	sqlDB, queries, err := db.Open()
 	if err != nil {
 		log.Printf("mcp: open database: %v", err)
 	} else {
 		defer func() { _ = sqlDB.Close() }()
-		if prefs, err := queries.GetPreferences(context.Background()); err == nil {
-			saved = prefs.WorkspacePath
-		}
 	}
-	ws, err := ResolveWorkspace(*workspace, saved)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "mpc_editor mcp:", err)
-		return 1
+	saved := func() string {
+		if queries == nil {
+			return ""
+		}
+		prefs, err := queries.GetPreferences(context.Background())
+		if err != nil {
+			return ""
+		}
+		return prefs.WorkspacePath
 	}
 
 	tools := &Tools{
-		Workspace: ws,
 		EditorURL: *editor,
 		HTTP:      &http.Client{Timeout: 5 * time.Second},
 		DB:        sqlDB,
+		Refresh:   WorkspaceSource(*workspace, saved),
+	}
+	// Start even without a usable workspace: each tool then answers with
+	// the reason, which Claude can tell the user.
+	if ws, err := tools.Refresh(); err != nil {
+		log.Printf("mcp: %v", err)
+	} else {
+		log.Printf("mcp: workspace %s", ws)
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "mpc_editor", Version: Version}, nil)
 	Register(srv, tools)
 	RegisterLive(srv, tools)
-	log.Printf("mcp: workspace %s", ws)
 	if err := srv.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Printf("mcp: %v", err)
 		return 1

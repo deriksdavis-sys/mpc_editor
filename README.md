@@ -44,7 +44,16 @@ On macOS, the browser opens automatically. Set `PORT` to change the default port
 PORT=9090 make run
 ```
 
-## Desktop App
+## Windows, low-vision mode and Claude
+
+This fork adds:
+
+- **Low-vision mode** (Settings): large text from 16 to 72 px with high contrast, velocity numbers in the step grid, a large Bar · Beat · Step readout, a track picker, and live redraw when the open sequence changes on disk.
+- **MIDI link to the MPC** (Settings, Windows): see which pads are hit, and play sequences on the MPC with **Play on MPC**.
+- **`mpc_editor mcp`**: an MCP server so Claude can read sequences and programs as text, see what was played, name sounds, and play sequences on the MPC. See [`internal/mcpserver/README.md`](internal/mcpserver/README.md).
+
+The step-by-step guide for this PC is `docs/mpc-editor-windows.md` in the parent project (`C:\Tools\Claude\MPC1000_ASR10`).
+
 
 Both wrappers follow the same pattern: find a free port, spawn the Go binary with `PORT=<port> NO_BROWSER=1`, wait for it to accept connections, open a window at that URL, and kill the binary on quit. The packaged app bundles the Go binary so no Go toolchain is needed to run it.
 
