@@ -116,3 +116,6 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- sound_names (names the user gives to sounds) is created by sounds.go, not
+-- here: sqlc would generate a SoundName model that clashes with db.SoundName.

@@ -35,6 +35,10 @@ seq_tracks       — track metadata extracted from each .seq (name, MIDI channel
 song_steps       — .sng song step list (step, seq reference, repeats, tempo)
 sample_links     — library provenance: workspace copy → sample_library source, checksum, sync status
 file_tags        — arbitrary key/value tags per file (auto-generated or user-set)
+app_settings     — key/value settings (low-vision mode, MIDI ports); GetSetting/SetSetting in settings.go
+sound_names      — names the user gives to sounds ("snare" → sample, program, pad); created and queried
+                   in sounds.go (AddSoundName, ListSoundNames, FindSoundNames), kept out of schema.sql
+                   so sqlc does not generate a clashing SoundName type
 ```
 
 ## Connection Pool

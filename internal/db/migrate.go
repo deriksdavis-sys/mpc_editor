@@ -40,6 +40,10 @@ func Open() (*sql.DB, *Queries, error) {
 		_ = sqlDB.Close()
 		return nil, nil, err
 	}
+	if err := createSoundNames(sqlDB); err != nil {
+		_ = sqlDB.Close()
+		return nil, nil, err
+	}
 
 	migrateAddWorkspacePath(sqlDB)
 	migrateCreateCatalog(sqlDB)
@@ -64,8 +68,10 @@ func Open() (*sql.DB, *Queries, error) {
 
 // ExecSchema executes the canonical schema DDL against db. Useful in tests.
 func ExecSchema(sqlDB *sql.DB) error {
-	_, err := sqlDB.Exec(schemaDDL)
-	return err
+	if _, err := sqlDB.Exec(schemaDDL); err != nil {
+		return err
+	}
+	return createSoundNames(sqlDB)
 }
 
 // migrateAddWorkspacePath adds the workspace_path column to existing databases.
