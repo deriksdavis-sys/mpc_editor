@@ -10,11 +10,17 @@ import (
 	"runtime"
 
 	"github.com/maxgarvey/mpc_editor/internal/db"
+	"github.com/maxgarvey/mpc_editor/internal/mcpserver"
 	"github.com/maxgarvey/mpc_editor/internal/server"
 	"github.com/maxgarvey/mpc_editor/web"
 )
 
 func main() {
+	// "mpc_editor mcp …" runs the MCP server for Claude instead of the editor.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(mcpserver.Main(os.Args[2:], os.Stderr))
+	}
+
 	port := "8080"
 	if p := os.Getenv("PORT"); p != "" {
 		port = p

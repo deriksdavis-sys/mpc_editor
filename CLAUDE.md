@@ -23,6 +23,8 @@ Run a single test: `go test -run TestName ./internal/pgm/...`
 
 Set `PORT` env var to change the default port (8080).
 
+`mpc_editor mcp [--workspace DIR] [--editor URL]` runs the MCP server for Claude on stdin/stdout instead of the web editor (see `internal/mcpserver/README.md`).
+
 ## Architecture
 
 Single-binary local web app. Go `net/http` backend serves HTML partials; frontend uses HTMX 2.0 for dynamic updates with no JS framework. Audio playback uses the Web Audio API; waveform rendering uses Canvas 2D with server-side peak downsampling.
