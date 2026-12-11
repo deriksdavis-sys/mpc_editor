@@ -152,9 +152,9 @@ func (o *winOut) Close() error {
 // cannot free callbacks, so make only one) with the port's instance number.
 var (
 	inMu       sync.Mutex
-	inHandlers = map[uintptr]handler{}
+	inHandlers         = map[uintptr]handler{}
 	inNext     uintptr = 1
-	inCallback        = syscall.NewCallback(midiInProc)
+	inCallback         = syscall.NewCallback(midiInProc)
 )
 
 func midiInProc(hMidiIn, wMsg, instance, param1, param2 uintptr) uintptr {
