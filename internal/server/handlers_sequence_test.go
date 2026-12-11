@@ -1010,3 +1010,90 @@ func TestSequenceTrackParam(t *testing.T) {
 		t.Error(`track picker has no "All tracks" option`)
 	}
 }
+
+// twoTrackSeq makes a 2-bar sequence with the same note (pad 2, bar 1
+// step 4) on Track 1 and Track 2 (indexes 0 and 1). It returns the path and
+// the Track 1 note.
+func twoTrackSeq(t *testing.T, srv *Server) (string, seq.Event) {
+	t.Helper()
+	tmp := makeTestSeq(t)
+	s, err := seq.Open(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := seq.Event{Tick: uint32(4 * seq.TicksPerStep), Type: seq.EventNoteOn, Note: srv.padToNote(2, ""),
+		Velocity: 100, Duration: 23, Track: 0}
+	dup := ev
+	dup.Track = 1
+	s.Events = append(s.Events, ev, dup)
+	if err := seq.WriteEvents(tmp, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := notesAt(t, tmp, ev.Tick, ev.Note); got[0] != 1 || got[1] != 1 {
+		t.Fatalf("setup: notes per track = %v, want one on each of tracks 1 and 2", got)
+	}
+	return tmp, ev
+}
+
+func postEdit(t *testing.T, srv *Server, form url.Values) {
+	t.Helper()
+	req := httptest.NewRequest("POST", "/sequence/event/edit", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d, body: %s", w.Code, w.Body.String())
+	}
+}
+
+// notesAt counts notes per track at tick with the given note number.
+func notesAt(t *testing.T, path string, tick uint32, note byte) map[int]int {
+	t.Helper()
+	s, err := seq.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[int]int{}
+	for _, ev := range s.Events {
+		if ev.IsNote() && ev.Tick == tick && ev.Note == note {
+			out[ev.Track]++
+		}
+	}
+	return out
+}
+
+// In track view, edits must act only on the track shown: a low-vision user
+// cannot see notes on the other tracks, so those must never change.
+func TestSequenceEditInTrackViewStaysOnTrack(t *testing.T) {
+	srv := testServer(t)
+
+	var tmp string
+	var ev seq.Event
+	// Delete viewing Track 1: Track 2's copy stays.
+	tmp, ev = twoTrackSeq(t, srv)
+	pad := srv.padForNoteFunc("")(ev.Note)
+	step := int(ev.Tick) / seq.TicksPerStep
+	postEdit(t, srv, url.Values{"path": {tmp}, "action": {"delete"}, "track": {"0"},
+		"pad": {fmt.Sprint(pad)}, "bar": {"1"}, "step": {fmt.Sprint(step)}})
+	if got := notesAt(t, tmp, ev.Tick, ev.Note); got[0] != 0 || got[1] != 1 {
+		t.Errorf("delete in Track 1 view: notes per track = %v, want track 1 gone and track 2 kept", got)
+	}
+
+	// Toggle viewing Track 2 on that cell: Track 2's note goes, Track 1's stays.
+	tmp, ev = twoTrackSeq(t, srv)
+	postEdit(t, srv, url.Values{"path": {tmp}, "action": {"toggle"}, "track": {"1"},
+		"pad": {fmt.Sprint(pad)}, "tick": {fmt.Sprint(ev.Tick)}})
+	if got := notesAt(t, tmp, ev.Tick, ev.Note); got[0] != 1 || got[1] != 0 {
+		t.Errorf("toggle in Track 2 view: notes per track = %v, want track 1 kept and track 2 gone", got)
+	}
+
+	// Toggle viewing Track 2 on an empty cell: the new note is on Track 2.
+	tmp, ev = twoTrackSeq(t, srv)
+	empty := ev.Tick + uint32(seq.TicksPerStep)/2 // off-step, so no note is there
+	postEdit(t, srv, url.Values{"path": {tmp}, "action": {"toggle"}, "track": {"1"},
+		"pad": {fmt.Sprint(pad)}, "tick": {fmt.Sprint(empty)}})
+	if got := notesAt(t, tmp, empty, ev.Note); got[1] != 1 || got[0] != 0 {
+		t.Errorf("new note in Track 2 view: notes per track = %v, want one on track 2", got)
+	}
+}

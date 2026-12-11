@@ -202,6 +202,23 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 
 	padToNoteFn := func(pad int) byte { return s.padToNote(pad, pgmRelPath) }
 
+	// In track view the edit sees only the shown track's events, so notes on
+	// tracks the user cannot see are never changed, and new notes go to the
+	// shown track. The other events are put back after the edit.
+	track := trackParam(r, trackOptions(sequence))
+	var hidden []seq.Event
+	if track >= 0 {
+		shown := make([]seq.Event, 0, len(sequence.Events))
+		for _, ev := range sequence.Events {
+			if ev.Track == track {
+				shown = append(shown, ev)
+			} else {
+				hidden = append(hidden, ev)
+			}
+		}
+		sequence.Events = shown
+	}
+
 	switch action {
 	case "toggle":
 		bar := parseIntParam(r, "bar", 1)
@@ -282,6 +299,13 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 	default:
 		http.Error(w, "unknown action: "+action, http.StatusBadRequest)
 		return
+	}
+
+	if track >= 0 {
+		for i := range sequence.Events {
+			sequence.Events[i].Track = track // new notes are made with Track 0
+		}
+		sequence.Events = append(sequence.Events, hidden...) // WriteEvents sorts by tick
 	}
 
 	if err := seq.WriteEvents(seqPath, sequence); err != nil {
