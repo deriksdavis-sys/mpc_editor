@@ -109,3 +109,10 @@ CREATE TABLE IF NOT EXISTS file_tags (
     auto      INTEGER NOT NULL DEFAULT 0,
     UNIQUE(file_id, tag_key, tag_value)
 );
+
+-- Simple key/value settings (low-vision mode, MIDI ports). Hand-written
+-- queries in settings.go, not sqlc.
+CREATE TABLE IF NOT EXISTS app_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
