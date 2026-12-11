@@ -342,6 +342,14 @@ function saveSettings() {
     if (workspace) values.workspace = workspace.value;
     if (profile) values.profile = profile.value;
 
+    // Low-vision mode: the server changes it only when lowvision_size is sent.
+    var lowVision = document.getElementById('settings-lowvision');
+    var lowVisionSize = document.getElementById('settings-lowvision-size');
+    if (lowVisionSize) {
+        values.lowvision_size = lowVisionSize.value;
+        if (lowVision && lowVision.checked) values.lowvision = 'on';
+    }
+
     htmx.ajax('POST', '/settings/save', { values: values });
 }
 

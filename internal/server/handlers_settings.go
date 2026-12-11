@@ -10,8 +10,13 @@ import (
 )
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
+	lowVision, size := s.lowVision(r.Context())
 	s.renderTemplate(w, "settings.html", map[string]any{
-		"Session": s.session,
+		"Session":      s.session,
+		"LowVision":    lowVision,
+		"LowVisionPx":  size,
+		"LowVisionMin": lowVisionMinSize,
+		"LowVisionMax": lowVisionMaxSize,
 	})
 }
 
@@ -67,6 +72,8 @@ func (s *Server) handleSettingsPost(w http.ResponseWriter, r *http.Request) {
 			log.Printf("save preferences: %v", err)
 		}
 	}
+
+	s.saveLowVision(r)
 
 	w.Header().Set("HX-Redirect", "/")
 	w.WriteHeader(http.StatusOK)

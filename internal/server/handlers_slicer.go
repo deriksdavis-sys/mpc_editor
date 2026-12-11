@@ -14,6 +14,7 @@ import (
 
 func (s *Server) handleSlicerPage(w http.ResponseWriter, r *http.Request) {
 	data := s.slicerData()
+	data["LowVision"], data["UIScale"] = s.pageLowVision(r.Context())
 	s.renderTemplate(w, "slicer_page.html", data)
 }
 

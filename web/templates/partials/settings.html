@@ -16,5 +16,19 @@
         </select>
         <p class="settings-hint">Controls pad count and default parameters.</p>
     </div>
+
+    <h3>Low-vision mode</h3>
+    <div class="settings-row">
+        <label class="settings-label">
+            <input type="checkbox" id="settings-lowvision" name="lowvision" {{if .LowVision}}checked{{end}}>
+            Large text and high contrast
+        </label>
+    </div>
+    <div class="settings-row">
+        <label class="settings-label" for="settings-lowvision-size">Text size (px)</label>
+        <input type="number" id="settings-lowvision-size" name="lowvision_size" class="settings-select"
+               min="{{.LowVisionMin}}" max="{{.LowVisionMax}}" step="2" value="{{.LowVisionPx}}">
+        <p class="settings-hint">{{.LowVisionMin}} to {{.LowVisionMax}}. One size for all text and grid cells.</p>
+    </div>
 </div>
 {{end}}

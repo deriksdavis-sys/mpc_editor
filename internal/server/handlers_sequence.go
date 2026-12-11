@@ -358,6 +358,8 @@ type SequenceViewData struct {
 	TSig      string     // time signature, e.g. "4_4"
 	Division  string     // step division in ticks, e.g. "24" for 16th notes
 	MeterNote string     // non-empty when the sequence changes time signature part-way
+	LowVision bool       // full page only: low-vision mode on (see lowvision.go)
+	UIScale   string     // full page only: value for the --ui-scale CSS variable
 }
 
 // padColorsFor builds a [16]string of CSS colors for Bank A pads of the program at pgmRelPath.
@@ -438,17 +440,22 @@ func meterNote(sequence *seq.Sequence) string {
 }
 
 func (s *Server) handleSequencePage(w http.ResponseWriter, r *http.Request) {
+	lowVision, scale := s.pageLowVision(r.Context())
 	path := s.resolvePath(r.FormValue("path"))
 	if path == "" {
-		s.renderTemplate(w, "sequence_page.html", SequenceViewData{Error: "path is required"})
+		s.renderTemplate(w, "sequence_page.html", SequenceViewData{
+			Error: "path is required", LowVision: lowVision, UIScale: scale,
+		})
 		return
 	}
 
 	sequence, err := seq.Open(path)
 	if err != nil {
 		s.renderTemplate(w, "sequence_page.html", SequenceViewData{
-			Path:  path,
-			Error: err.Error(),
+			Path:      path,
+			Error:     err.Error(),
+			LowVision: lowVision,
+			UIScale:   scale,
 		})
 		return
 	}
@@ -475,6 +482,8 @@ func (s *Server) handleSequencePage(w http.ResponseWriter, r *http.Request) {
 		TSig:      tsig,
 		Division:  division,
 		MeterNote: meter,
+		LowVision: lowVision,
+		UIScale:   scale,
 	}
 
 	// If HTMX request, render just the grid partial.

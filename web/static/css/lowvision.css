@@ -1,0 +1,89 @@
+/* Low-vision mode: high-contrast layer on top of style.css.
+ *
+ * Active only when <body class="lv">. Sizes come from --ui-scale, which the server
+ * sets on <body> from the saved size (style.css multiplies every font size by it).
+ * Colors follow the project's large-text pages: black, white, yellow.
+ * Velocity and other data colors are left alone: they also show as numbers.
+ */
+body.lv {
+    --lv-bg: #000;
+    --lv-panel: #000;
+    --lv-text: #fff;
+    --lv-muted: #e6e6e6;
+    --lv-accent: #ffd700;
+    --lv-border: #fff;
+    --lv-link: #8cf;
+    background: var(--lv-bg);
+    color: var(--lv-text);
+    overflow-x: hidden;                 /* no page side-scroll at large sizes */
+    line-height: 1.4;
+}
+
+/* Surfaces: one black background with clear white borders. */
+body.lv .app-header,
+body.lv .toolbar,
+body.lv .edit-toolbar,
+body.lv .slicer-toolbar,
+body.lv .seq-grid-scroll {
+    background: var(--lv-panel);
+    border-color: var(--lv-border);
+}
+
+body.lv .app-header {
+    border-bottom: 4px solid var(--lv-accent);
+}
+
+/* Headings and important labels in yellow. */
+body.lv h1, body.lv h2, body.lv h3, body.lv h4,
+body.lv .toolbar-label {
+    color: var(--lv-accent);
+}
+
+/* Grey helper text becomes near-white, so it is readable. */
+body.lv .toolbar-status,
+body.lv label,
+body.lv small {
+    color: var(--lv-muted);
+}
+
+body.lv a,
+body.lv .toolbar-link {
+    color: var(--lv-link);
+}
+
+/* Controls: black with a thick white border, white text. */
+body.lv button,
+body.lv .btn,
+body.lv input,
+body.lv select,
+body.lv textarea {
+    background: var(--lv-bg);
+    color: var(--lv-text);
+    border: 2px solid var(--lv-border);
+}
+
+body.lv button:hover,
+body.lv .btn:hover {
+    background: #222;
+}
+
+/* Strong focus outline on everything that can take focus. */
+body.lv :focus,
+body.lv :focus-visible {
+    outline: 4px solid var(--lv-accent);
+    outline-offset: 2px;
+}
+
+/* Header and toolbars wrap instead of running off the screen. */
+body.lv .header-top,
+body.lv .toolbar,
+body.lv .edit-toolbar,
+body.lv .slicer-toolbar {
+    flex-wrap: wrap;
+}
+
+/* The step grid scrolls inside its own box; the page never scrolls sideways. */
+body.lv .seq-grid-scroll {
+    overflow: auto;
+    max-width: 100%;
+}

@@ -6,9 +6,10 @@
     <title>MPC Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/lowvision.css">
     <script src="/static/js/htmx.min.js"></script>
 </head>
-<body>
+<body class="{{if .LowVision}}lv{{end}}" style="--ui-scale: {{.UIScale}}">
     <header class="app-header">
         <div class="header-top">
             <h1>{{template "brand_title.html" .}}</h1>

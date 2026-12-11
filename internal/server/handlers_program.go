@@ -70,6 +70,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		"Device":            s.detector.Current(),
 		"FilterChips":       drumFilterChips(),
 	}
+	data["LowVision"], data["UIScale"] = s.pageLowVision(r.Context())
 	s.renderTemplate(w, "layout.html", data)
 }
 
