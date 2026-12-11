@@ -30,5 +30,23 @@
                min="{{.LowVisionMin}}" max="{{.LowVisionMax}}" step="2" value="{{.LowVisionPx}}">
         <p class="settings-hint">{{.LowVisionMin}} to {{.LowVisionMax}}. One size for all text and grid cells.</p>
     </div>
+
+    <h3>MIDI link to the MPC</h3>
+    <div class="settings-row">
+        <label class="settings-label" for="settings-midi-in">MIDI input (hear the MPC's pads)</label>
+        <select id="settings-midi-in" class="settings-select"><option value="">Loading…</option></select>
+    </div>
+    <div class="settings-row">
+        <label class="settings-label" for="settings-midi-out">MIDI output (play sequences on the MPC)</label>
+        <select id="settings-midi-out" class="settings-select"><option value="">Loading…</option></select>
+    </div>
+    <div class="settings-row">
+        <label class="settings-label" for="settings-midi-channel">Default MIDI channel</label>
+        <select id="settings-midi-channel" class="settings-select">
+            {{range seq 16}}<option value="{{add . 1}}">{{add . 1}}</option>{{end}}
+        </select>
+        <p class="settings-hint">Used for tracks that have no MIDI channel of their own.</p>
+        <p id="settings-midi-msg" class="settings-hint" role="status"></p>
+    </div>
 </div>
 {{end}}

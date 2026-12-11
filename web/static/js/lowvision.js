@@ -60,10 +60,25 @@ var LowVision = (function () {
 // GET /api/file/stamp once a second while #seq-step-grid is in the page.
 // Runs in normal mode too. The editor's own writes call LiveView.ownWrite()
 // first, so they do not count as "another program".
+// lvBanner shows a large message fixed at the bottom of the page for 4 s.
+function lvBanner(text, ms) {
+    var b = document.getElementById('lv-banner');
+    if (!b) {
+        b = document.createElement('div');
+        b.id = 'lv-banner';
+        b.className = 'lv-banner';
+        b.setAttribute('role', 'status');
+        document.body.appendChild(b);
+    }
+    b.textContent = text;
+    b.hidden = false;
+    clearTimeout(b._hideTimer);
+    b._hideTimer = setTimeout(function () { b.hidden = true; }, ms || 4000);
+}
+
 var LiveView = (function () {
     var POLL_MS = 1000;
     var QUIET_MS = 3000;    // after our own write: wait, then take a new baseline
-    var BANNER_MS = 4000;
 
     var path = null;        // file being watched
     var baseline = null;    // stamp of the version now drawn
@@ -108,22 +123,7 @@ var LiveView = (function () {
             track: trackValue()
         });
         htmx.ajax('GET', '/sequence?' + q.toString(), { target: '#sequence-grid', swap: 'innerHTML' });
-        showBanner('Updated by another program');
-    }
-
-    function showBanner(text) {
-        var b = document.getElementById('lv-banner');
-        if (!b) {
-            b = document.createElement('div');
-            b.id = 'lv-banner';
-            b.className = 'lv-banner';
-            b.setAttribute('role', 'status');
-            document.body.appendChild(b);
-        }
-        b.textContent = text;
-        b.hidden = false;
-        clearTimeout(b._hideTimer);
-        b._hideTimer = setTimeout(function () { b.hidden = true; }, BANNER_MS);
+        lvBanner('Updated by another program');
     }
 
     function tick() {
@@ -160,4 +160,130 @@ var LiveView = (function () {
     });
 
     return { watch: watch, stop: stop, ownWrite: ownWrite };
+})();
+
+// MPCLink: plays the open sequence on the MPC over MIDI and shows the play
+// position in the large readout (LowVision.setPosition) while it plays.
+var MPCLink = (function () {
+    var POLL_MS = 250;
+    var timer = null;
+
+    function post(url, form) {
+        return fetch(url, { method: 'POST', body: new URLSearchParams(form || {}) })
+            .then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, body: j }; });
+            });
+    }
+
+    function ticksPerStep() {
+        var g = document.getElementById('seq-step-grid');
+        return (g && parseInt(g.dataset.seqDivision)) || 24;
+    }
+
+    // "BBB.bb.TT" → bar, beat, step (all 1-based).
+    function showPos(pos) {
+        var m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pos || '');
+        if (!m) return;
+        var tick = parseInt(m[3], 10);
+        LowVision.setPosition(parseInt(m[1], 10), parseInt(m[2], 10), Math.floor(tick / ticksPerStep()) + 1);
+    }
+
+    function stopPolling() {
+        if (timer) clearInterval(timer);
+        timer = null;
+        LowVision.clearPosition();
+    }
+
+    function poll() {
+        fetch('/api/midi/status', { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (st) {
+                if (st.playing) showPos(st.pos);
+                else stopPolling();
+            })
+            .catch(stopPolling);
+    }
+
+    function play(path) {
+        return post('/api/midi/play', { path: path }).then(function (res) {
+            if (!res.ok) {
+                lvBanner(res.body.error || 'Could not play on the MPC', 8000);
+                return;
+            }
+            if (timer) clearInterval(timer);
+            timer = setInterval(poll, POLL_MS);
+        });
+    }
+
+    function stop() {
+        return post('/api/midi/stop').then(stopPolling);
+    }
+
+    return { play: play, stop: stop };
+})();
+
+// MIDISettings fills the MIDI port choices in the Settings form and saves them.
+var MIDISettings = (function () {
+    var initial = null;
+
+    function sel(id) { return document.getElementById(id); }
+
+    function fillSelect(el, names, saved, found) {
+        el.innerHTML = '';
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = '(none)';
+        el.appendChild(none);
+        names.forEach(function (name) {
+            var o = document.createElement('option');
+            o.value = name;
+            o.textContent = name;
+            el.appendChild(o);
+        });
+        if (saved && !found) {
+            var missing = document.createElement('option');
+            missing.value = saved;
+            missing.textContent = saved + ' (not found)';
+            el.appendChild(missing);
+        }
+        el.value = saved || '';
+    }
+
+    function current() {
+        return { in: sel('settings-midi-in').value, out: sel('settings-midi-out').value,
+                 channel: sel('settings-midi-channel').value };
+    }
+
+    function fill() {
+        if (!sel('settings-midi-in')) return;
+        fetch('/api/midi/devices', { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.error) { sel('settings-midi-msg').textContent = d.error; return; }
+                fillSelect(sel('settings-midi-in'), d.inputs || [], d.in, d.inFound);
+                fillSelect(sel('settings-midi-out'), d.outputs || [], d.out, d.outFound);
+                sel('settings-midi-channel').value = String(d.channel || 1);
+                initial = current();
+            });
+    }
+
+    function changed() {
+        if (!initial || !sel('settings-midi-in')) return false;
+        var c = current();
+        return c.in !== initial.in || c.out !== initial.out || c.channel !== initial.channel;
+    }
+
+    // Resolves to true when the ports opened; shows the error in the form otherwise.
+    function save() {
+        return fetch('/api/midi/select', { method: 'POST', body: new URLSearchParams(current()) })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+            .then(function (res) {
+                if (res.ok) return true;
+                sel('settings-midi-msg').textContent = res.body.error || 'Could not open the MIDI port';
+                return false;
+            });
+    }
+
+    document.addEventListener('htmx:afterSwap', fill);
+    return { fill: fill, changed: changed, save: save };
 })();

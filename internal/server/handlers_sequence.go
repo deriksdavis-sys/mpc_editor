@@ -387,6 +387,7 @@ func (s *Server) buildSequenceView(r *http.Request, sequence *seq.Sequence, path
 	options := trackOptions(sequence)
 	track := trackParam(r, options)
 	grid := seq.BuildGrid(seq.FilterTrack(sequence, track), s.noteToPadMapFor(pgmRelPath), gp)
+	s.view.set(path, pgmRelPath, track)
 	names := s.padSampleNames(pgmRelPath)
 	for i := range grid.BankAPadRows {
 		grid.BankAPadRows[i].SampleName = names[i]

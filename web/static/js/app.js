@@ -350,6 +350,14 @@ function saveSettings() {
         if (lowVision && lowVision.checked) values.lowvision = 'on';
     }
 
+    // MIDI ports: saved first (the settings save reloads the page), and only
+    // when changed, so an unplugged saved port does not block other settings.
+    if (typeof MIDISettings !== 'undefined' && MIDISettings.changed()) {
+        MIDISettings.save().then(function (ok) {
+            if (ok) htmx.ajax('POST', '/settings/save', { values: values });
+        });
+        return;
+    }
     htmx.ajax('POST', '/settings/save', { values: values });
 }
 

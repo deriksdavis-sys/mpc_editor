@@ -46,6 +46,8 @@ type Server struct {
 	mux             *http.ServeMux
 	staticFS        fs.FS
 	lastDeviceKey   string // fingerprint of last rendered device status; "" = no device
+
+	midiState // MIDI link: ports, recent pad hits, player, current view (handlers_midi.go)
 }
 
 // New creates a new Server with the given embedded filesystem for templates and static assets.
@@ -105,6 +107,7 @@ func New(templateFS, staticFS fs.FS, sqlDB *sql.DB, queries *db.Queries) *Server
 	s.templates = tmpl
 
 	s.registerRoutes()
+	s.initMIDI()
 
 	// Auto-scan workspace on startup (background, non-blocking).
 	go func() {
@@ -258,6 +261,12 @@ func (s *Server) registerRoutes() {
 	// API
 	s.mux.HandleFunc("/api/samples", s.handleAPISamples)
 	s.mux.HandleFunc("/api/file/stamp", s.handleFileStamp)
+	s.mux.HandleFunc("/api/midi/devices", s.handleMIDIDevices)
+	s.mux.HandleFunc("/api/midi/select", s.handleMIDISelect)
+	s.mux.HandleFunc("/api/midi/recent", s.handleMIDIRecent)
+	s.mux.HandleFunc("/api/midi/play", s.handleMIDIPlay)
+	s.mux.HandleFunc("/api/midi/stop", s.handleMIDIStop)
+	s.mux.HandleFunc("/api/midi/status", s.handleMIDIStatus)
 	s.mux.HandleFunc("/api/programs", s.handleAPIPrograms)
 	s.mux.HandleFunc("/api/program-pads", s.handleAPIProgramPads)
 	s.mux.HandleFunc("/api/assign-to-program", s.handleAPIAssignToProgram)

@@ -64,6 +64,10 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `POST /sequence/toggle-loop` | Toggle the loop flag; returns JSON `{"loop":bool}` |
 | `GET /sequence/events` | JSON event list for JS playback engine |
 | `GET /api/file/stamp` | `{"stamp":"<modtime>-<size>"}` for a workspace file; the live view polls it to redraw a sequence another program changed (403 outside the workspace) |
+| `GET /api/midi/devices` | MIDI ports, the saved input/output and whether they are connected (`inFound`, `outFound`), the default channel |
+| `POST /api/midi/select` | Save and open the MIDI input/output (`in`, `out`, `channel`); `""` closes a port |
+| `GET /api/midi/recent?n=5` | Last pad hits from the MPC, newest first, with pad and sample from the current view's program |
+| `POST /api/midi/play` / `POST /api/midi/stop` / `GET /api/midi/status` | Play a workspace sequence on the MPC over MIDI (409 when no output is chosen), stop it, and report `playing`/`pos` |
 | `POST /sequence/update` | Update BPM/bars; re-renders grid partial |
 | `GET /browse` | Workspace file tree (HTMX partial) |
 | `GET /browse/search` | Catalog search: `q` text, repeatable `chips` (subcategory filters), `favorites=1` |

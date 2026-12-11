@@ -237,3 +237,34 @@ body.lv .bank-header-cell {
 .lv-banner[hidden] { display: none; }
 /* In low-vision mode the banner follows the chosen size (body text is not scaled). */
 body.lv .lv-banner { font-size: calc(20px * var(--ui-scale, 1)); }
+
+/* ---- Pop-up windows (Settings, Save, New, …) --------------------------- */
+
+/* At large sizes a window can be taller than the screen; it is centered, so
+   its top and its buttons would be off screen. Fit it to the screen and let
+   it scroll inside itself. */
+body.lv .file-browser-overlay > * {
+    max-height: 92vh;
+    max-width: 95vw;
+    overflow-y: auto;
+}
+/* Settings: only the body scrolls; the title and Save/Cancel stay on screen. */
+body.lv .settings-modal {
+    width: min(95vw, 40em);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+body.lv .settings-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* Checkboxes and radio buttons grow with the text. */
+body.lv input[type="checkbox"],
+body.lv input[type="radio"] {
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: middle;
+}
