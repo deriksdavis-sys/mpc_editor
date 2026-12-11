@@ -1,7 +1,7 @@
 {{define "sequence_grid.html"}}
 <div class="sequence-content">
     {{if .Error}}
-    <div class="sequence-error">{{.Error}}</div>
+    <div class="sequence-error" id="seq-error"{{if .Path}} data-seq-path="{{.Path}}"{{end}}>{{.Error}}</div>
     {{else}}
 
     {{template "sequence_header.html" .}}

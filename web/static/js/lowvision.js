@@ -87,11 +87,25 @@ var LiveView = (function () {
     var timer = null;
     var busy = false;
 
-    function grid() { return document.getElementById('seq-step-grid'); }
+    var params = null;      // pgm, tsig, division of the last good grid, for redraws after an error
+
+    // The watched element: the step grid, or the error box that stands in
+    // for it while the file cannot be read (it keeps the path, so watching
+    // goes on and the grid comes back when the file is whole).
+    function grid() {
+        var g = document.getElementById('seq-step-grid');
+        if (g) {
+            params = { pgm: g.dataset.seqPgm || '', tsig: g.dataset.seqTsig || '4_4',
+                       division: g.dataset.seqDivision || '24' };
+            return g;
+        }
+        var e = document.getElementById('seq-error');
+        return (e && e.dataset.seqPath) ? e : null;
+    }
 
     function stop() {
         if (timer) clearInterval(timer);
-        timer = null; path = null; baseline = null; gridEl = null;
+        timer = null; path = null; baseline = null; gridEl = null; params = null;
     }
 
     function watch(p) {
@@ -114,16 +128,30 @@ var LiveView = (function () {
         return (g && g.dataset.seqTrack) || '-1';
     }
 
-    function redraw(g) {
+    // redraw fetches the new version. stamp is the file stamp that caused it;
+    // it becomes the baseline of the new drawing, so a change made while the
+    // redraw ran is still seen. Polling waits (busy) until the swap is done.
+    function redraw(g, stamp) {
+        var p = params || { pgm: '', tsig: '4_4', division: '24' };
         var q = new URLSearchParams({
             path: g.dataset.seqPath,
-            pgm: g.dataset.seqPgm || '',
-            tsig: g.dataset.seqTsig || '4_4',
-            division: g.dataset.seqDivision || '24',
+            pgm: p.pgm,
+            tsig: p.tsig,
+            division: p.division,
             track: trackValue()
         });
-        htmx.ajax('GET', '/sequence?' + q.toString(), { target: '#sequence-grid', swap: 'innerHTML' });
-        lvBanner('Updated by another program');
+        htmx.ajax('GET', '/sequence?' + q.toString(), { target: '#sequence-grid', swap: 'innerHTML' })
+            .then(function () {
+                gridEl = grid();
+                baseline = stamp;
+                if (document.getElementById('seq-step-grid')) {
+                    lvBanner('Updated by another program');
+                } else if (document.getElementById('seq-error')) {
+                    lvBanner('The file cannot be read now. It is probably still being written. Waiting.');
+                }
+            })
+            .catch(function () {})
+            .then(function () { busy = false; });
     }
 
     function tick() {
@@ -139,12 +167,12 @@ var LiveView = (function () {
                 if (grid() !== g || Date.now() < quietUntil) return;  // page changed meanwhile
                 if (baseline === null) { baseline = data.stamp; return; }
                 if (data.stamp !== baseline) {
-                    baseline = data.stamp;
-                    redraw(g);
+                    redraw(g, data.stamp);
+                    return true;  // redraw clears busy when its swap is done
                 }
             })
             .catch(function () {})
-            .then(function () { busy = false; });
+            .then(function (redrawing) { if (!redrawing) busy = false; });
     }
 
     function startIfGrid() {

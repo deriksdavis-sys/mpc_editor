@@ -1097,3 +1097,26 @@ func TestSequenceEditInTrackViewStaysOnTrack(t *testing.T) {
 		t.Errorf("new note in Track 2 view: notes per track = %v, want one on track 2", got)
 	}
 }
+
+// A part-written file, asked for by htmx (the live view redraw), must give
+// the grid partial with the error and the file path, not the whole page:
+// the whole page swapped into #sequence-grid re-runs its scripts and leaves
+// nothing for the live view to keep watching.
+func TestSequencePagePartialFileHX(t *testing.T) {
+	srv := testServer(t)
+	tmp := makeTestSeq(t)
+	if err := os.Truncate(tmp, 10); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "/sequence?path="+url.QueryEscape(tmp), http.NoBody)
+	req.Header.Set("HX-Request", "true")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	body := w.Body.String()
+	if strings.Contains(body, "<script") || strings.Contains(body, "<html") {
+		t.Errorf("HX error reply is a whole page:\n%.300s", body)
+	}
+	if !strings.Contains(body, "sequence-error") || !strings.Contains(body, `data-seq-path="`+tmp+`"`) {
+		t.Errorf("HX error reply has no error box with the file path:\n%.300s", body)
+	}
+}

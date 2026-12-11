@@ -524,12 +524,15 @@ func (s *Server) handleSequencePage(w http.ResponseWriter, r *http.Request) {
 
 	sequence, err := seq.Open(path)
 	if err != nil {
-		s.renderTemplate(w, "sequence_page.html", SequenceViewData{
-			Path:      path,
-			Error:     err.Error(),
-			LowVision: lowVision,
-			UIScale:   scale,
-		})
+		data := SequenceViewData{Path: path, Error: err.Error(), LowVision: lowVision, UIScale: scale}
+		// An htmx redraw (such as the live view's, while another program is
+		// still writing the file) gets only the grid partial; it carries the
+		// path so the live view keeps watching and redraws when the file is whole.
+		if r.Header.Get("HX-Request") == "true" {
+			s.renderTemplate(w, "sequence_grid.html", data)
+			return
+		}
+		s.renderTemplate(w, "sequence_page.html", data)
 		return
 	}
 

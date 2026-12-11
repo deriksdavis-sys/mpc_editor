@@ -78,3 +78,22 @@ test('normal mode is unchanged', async ({ page }) => {
   });
   await expect(page).toHaveScreenshot('sequence-normal-mode.png', { fullPage: true, maxDiffPixels: 50 });
 });
+
+// Review focus 3: a file caught half-written by the live view shows a
+// message, and the grid comes back when the file is complete again.
+test('live view recovers after a part-written file', async ({ page }) => {
+  await setWorkspace(page, workspace);
+  await setLowVision(page, true, 28);
+  await openSequence(page);
+  const full = fs.readFileSync(seqPath);
+  await page.waitForTimeout(1500); // first poll takes the baseline
+  try {
+    fs.writeFileSync(seqPath, full.subarray(0, 10));
+    await expect(page.locator('#sequence-grid .sequence-error')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('script[src*="lowvision.js"]')).toHaveCount(1);
+    fs.writeFileSync(seqPath, full);
+    await expect(page.locator('#seq-step-grid')).toBeVisible({ timeout: 5000 });
+  } finally {
+    fs.writeFileSync(seqPath, full);
+  }
+});
