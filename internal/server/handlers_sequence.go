@@ -188,7 +188,7 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	gp, tsig, division, meter := gridParamsFor(r, sequence)
+	gp, _, _, _ := gridParamsFor(r, sequence)
 
 	padForNote := s.padForNoteFunc(pgmRelPath)
 
@@ -296,27 +296,7 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	grid := seq.BuildGrid(sequence, s.noteToPadMapFor(pgmRelPath), gp)
-	names := s.padSampleNames(pgmRelPath)
-	for i := range grid.BankAPadRows {
-		grid.BankAPadRows[i].SampleName = names[i]
-	}
-
-	data := SequenceViewData{
-		Path:      seqPath,
-		FileName:  filepath.Base(seqPath),
-		BPM:       sequence.BPM,
-		Bars:      sequence.Bars,
-		Loop:      sequence.Loop,
-		Version:   sequence.Version,
-		Grid:      grid,
-		PadColors: s.padColorsFor(r.Context(), pgmRelPath),
-		PGMPath:   pgmRelPath,
-		PGMFiles:  s.pgmFilesInWorkspace(),
-		TSig:      tsig,
-		Division:  division,
-		MeterNote: meter,
-	}
+	data := s.buildSequenceView(r, sequence, seqPath)
 	s.renderTemplate(w, "sequence_grid.html", data)
 }
 
@@ -360,6 +340,74 @@ type SequenceViewData struct {
 	MeterNote string     // non-empty when the sequence changes time signature part-way
 	LowVision bool       // full page only: low-vision mode on (see lowvision.go)
 	UIScale   string     // full page only: value for the --ui-scale CSS variable
+
+	Track        int           // track shown in the grid; -1 = all tracks
+	TrackOptions []TrackOption // tracks with notes, for the track picker
+}
+
+// TrackOption is one entry of the track picker.
+type TrackOption struct {
+	Index int    // 0-based track index
+	Label string // "Track 1 – Drums" (1-based; name only if the track has one)
+}
+
+// trackOptions lists the tracks of sequence that have notes.
+func trackOptions(sequence *seq.Sequence) []TrackOption {
+	var out []TrackOption
+	for _, t := range seq.TracksWithNotes(sequence) {
+		label := fmt.Sprintf("Track %d", t.Index+1)
+		if name := strings.TrimSpace(t.Name); name != "" {
+			label += " – " + name
+		}
+		out = append(out, TrackOption{Index: t.Index, Label: label})
+	}
+	return out
+}
+
+// trackParam reads the "track" form field: a track index with notes, else -1 (all tracks).
+func trackParam(r *http.Request, options []TrackOption) int {
+	v, err := strconv.Atoi(r.FormValue("track"))
+	if err != nil {
+		return -1
+	}
+	for _, o := range options {
+		if o.Index == v {
+			return v
+		}
+	}
+	return -1
+}
+
+// buildSequenceView builds the grid and view data shared by every handler that
+// renders sequence_grid.html. The grid shows only the chosen track (see
+// trackParam); sequence itself is not changed.
+func (s *Server) buildSequenceView(r *http.Request, sequence *seq.Sequence, path string) SequenceViewData {
+	pgmRelPath := r.FormValue("pgm")
+	gp, tsig, division, meter := gridParamsFor(r, sequence)
+	options := trackOptions(sequence)
+	track := trackParam(r, options)
+	grid := seq.BuildGrid(seq.FilterTrack(sequence, track), s.noteToPadMapFor(pgmRelPath), gp)
+	names := s.padSampleNames(pgmRelPath)
+	for i := range grid.BankAPadRows {
+		grid.BankAPadRows[i].SampleName = names[i]
+	}
+	return SequenceViewData{
+		Path:         path,
+		FileName:     filepath.Base(path),
+		BPM:          sequence.BPM,
+		Bars:         sequence.Bars,
+		Loop:         sequence.Loop,
+		Version:      sequence.Version,
+		Grid:         grid,
+		PadColors:    s.padColorsFor(r.Context(), pgmRelPath),
+		PGMPath:      pgmRelPath,
+		PGMFiles:     s.pgmFilesInWorkspace(),
+		TSig:         tsig,
+		Division:     division,
+		MeterNote:    meter,
+		Track:        track,
+		TrackOptions: options,
+	}
 }
 
 // padColorsFor builds a [16]string of CSS colors for Bank A pads of the program at pgmRelPath.
@@ -460,31 +508,8 @@ func (s *Server) handleSequencePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pgmRelPath := r.FormValue("pgm")
-	gp, tsig, division, meter := gridParamsFor(r, sequence)
-	grid := seq.BuildGrid(sequence, s.noteToPadMapFor(pgmRelPath), gp)
-	names := s.padSampleNames(pgmRelPath)
-	for i := range grid.BankAPadRows {
-		grid.BankAPadRows[i].SampleName = names[i]
-	}
-
-	data := SequenceViewData{
-		Path:      path,
-		FileName:  filepath.Base(path),
-		BPM:       sequence.BPM,
-		Bars:      sequence.Bars,
-		Loop:      sequence.Loop,
-		Version:   sequence.Version,
-		Grid:      grid,
-		PadColors: s.padColorsFor(r.Context(), pgmRelPath),
-		PGMPath:   pgmRelPath,
-		PGMFiles:  s.pgmFilesInWorkspace(),
-		TSig:      tsig,
-		Division:  division,
-		MeterNote: meter,
-		LowVision: lowVision,
-		UIScale:   scale,
-	}
+	data := s.buildSequenceView(r, sequence, path)
+	data.LowVision, data.UIScale = lowVision, scale
 
 	// If HTMX request, render just the grid partial.
 	if r.Header.Get("HX-Request") == "true" {
@@ -682,36 +707,13 @@ func (s *Server) handleSequenceUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	pgmRelPath := r.FormValue("pgm")
-	gp, tsig, division, meter := gridParamsFor(r, sequence)
-	grid := seq.BuildGrid(sequence, s.noteToPadMapFor(pgmRelPath), gp)
-	names := s.padSampleNames(pgmRelPath)
-	for i := range grid.BankAPadRows {
-		grid.BankAPadRows[i].SampleName = names[i]
-	}
-
 	var tags []db.FileTag
 	if fileID != 0 {
 		tags, _ = s.queries.ListFileTags(r.Context(), fileID)
 	}
 
-	data := SequenceViewData{
-		Path:      path,
-		FileName:  filepath.Base(path),
-		BPM:       sequence.BPM,
-		Bars:      sequence.Bars,
-		Loop:      sequence.Loop,
-		Version:   sequence.Version,
-		Grid:      grid,
-		FileID:    fileID,
-		Tags:      tags,
-		PadColors: s.padColorsFor(r.Context(), pgmRelPath),
-		PGMPath:   pgmRelPath,
-		PGMFiles:  s.pgmFilesInWorkspace(),
-		TSig:      tsig,
-		Division:  division,
-		MeterNote: meter,
-	}
+	data := s.buildSequenceView(r, sequence, path)
+	data.FileID, data.Tags = fileID, tags
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.templates.ExecuteTemplate(w, "sequence_grid.html", data); err != nil {

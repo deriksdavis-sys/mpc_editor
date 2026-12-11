@@ -464,7 +464,9 @@ const SequencePlayer = (function() {
         if (!grid) return '';
         var tsig = grid.dataset.seqTsig || '4_4';
         var div = grid.dataset.seqDivision || '24';
-        return '&tsig=' + encodeURIComponent(tsig) + '&division=' + encodeURIComponent(div);
+        var track = grid.dataset.seqTrack || '-1';
+        return '&tsig=' + encodeURIComponent(tsig) + '&division=' + encodeURIComponent(div) +
+            '&track=' + encodeURIComponent(track);
     }
 
     function currentPgm() {
@@ -1152,14 +1154,15 @@ const SequenceEditor = (function() {
             path: g.dataset.seqPath,
             pgm: g.dataset.seqPgm || '',
             tsig: g.dataset.seqTsig || '4_4',
-            division: g.dataset.seqDivision || '24'
+            division: g.dataset.seqDivision || '24',
+            track: g.dataset.seqTrack || '-1'
         };
     }
 
     function postEdit(params) {
         var meta = gridMeta();
         if (!meta) return;
-        var body = new URLSearchParams(Object.assign({ path: meta.path, pgm: meta.pgm, tsig: meta.tsig, division: meta.division }, params));
+        var body = new URLSearchParams(Object.assign({ path: meta.path, pgm: meta.pgm, tsig: meta.tsig, division: meta.division, track: meta.track }, params));
         fetch('/sequence/event/edit', { method: 'POST', body: body })
             .then(function(r) {
                 if (!r.ok) return r.text().then(function(t) { console.error('seq edit error:', t); });

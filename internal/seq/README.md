@@ -57,6 +57,8 @@ GlobalStep maps directly to a tick: `tick = globalStep × TicksPerStep`. The UI 
 ```
 Parse:      Open(path) → seq.Parse(data) → Sequence
 Edit grid:  BuildGrid(sequence, noteToPadMap, gridParams) → StepGrid
+Track view: FilterTrack(sequence, track) → view copy with one track's events (track < 0 = all; never changes sequence)
+            TracksWithNotes(sequence) → []Track — tracks that have notes, for the track picker
 Write:      WriteEvents(path, sequence) — preserves header, rewrites event region
 Patch:      PatchFile(path, bpm, bars) — in-place header update; rebuilds the clock map when bars change
             PatchLoop(path, loop)      — toggles loop flag (byte 0x17)

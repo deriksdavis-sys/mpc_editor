@@ -989,3 +989,24 @@ func TestSequenceGridShowsVelocityNumbers(t *testing.T) {
 		t.Errorf("step grid has no %q for the first note (velocity %d)", want, first.Velocity)
 	}
 }
+
+// The track picker keeps the chosen track selected and offers "All tracks".
+func TestSequenceTrackParam(t *testing.T) {
+	srv := testServer(t)
+	seqPath := testdataPath(filepath.Join("seq", "Sequence01.SEQ"))
+
+	req := httptest.NewRequest("GET", "/sequence?path="+url.QueryEscape(seqPath)+"&track=0", http.NoBody)
+	req.Header.Set("HX-Request", "true")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `<option value="0" selected`) {
+		t.Error(`track picker has no <option value="0" selected`)
+	}
+	if !strings.Contains(body, "All tracks") {
+		t.Error(`track picker has no "All tracks" option`)
+	}
+}

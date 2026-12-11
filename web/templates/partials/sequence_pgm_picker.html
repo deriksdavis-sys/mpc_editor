@@ -31,5 +31,13 @@
         <option value="16" {{if eq .Division "16"}}selected{{end}}>1/16T (triplet)</option>
         <option value="8"  {{if eq .Division "8"}}selected{{end}}>1/32T (triplet)</option>
     </select>
+
+    <label for="seq-track-select" class="seq-picker-label">Track:</label>
+    <select id="seq-track-select" name="track">
+        <option value="-1" {{if lt .Track 0}}selected{{end}}>All tracks</option>
+        {{range .TrackOptions}}
+        <option value="{{.Index}}" {{if eq .Index $.Track}}selected{{end}}>{{.Label}}</option>
+        {{end}}
+    </select>
 </form>
 {{end}}
