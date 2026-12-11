@@ -30,7 +30,7 @@ type Tools struct {
 	HTTP      *http.Client // client for EditorURL
 	DB        *sql.DB      // editor database (sound names)
 
-	loadedProgram string // program last used for pad names (Task 11)
+	loadedProgram string // program the user said is loaded on the MPC (what_was_played)
 }
 
 // rel returns p relative to the workspace, with forward slashes, for output.
@@ -159,7 +159,6 @@ func (t *Tools) programFor(s *seq.Sequence, track int) (prog *pgm.Program, note 
 			if err != nil {
 				return nil, fmt.Sprintf("Program %s cannot be read (%v) — notes are shown without pad names.", t.rel(p), err)
 			}
-			t.loadedProgram = p
 			return pr, fmt.Sprintf("Pad names from program %s (track %d).", t.rel(p), from+1)
 		}
 	}

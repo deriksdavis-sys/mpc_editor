@@ -17,7 +17,7 @@ import (
 // Version is reported to MCP clients.
 const Version = "0.1.0"
 
-const readOnly = " It only reads files; it never changes them."
+const readOnly = " It only reads files; it does not change them."
 
 type listSequencesIn struct{}
 
@@ -39,6 +39,24 @@ type showGridIn struct {
 type readProgramIn struct {
 	Path string `json:"path" jsonschema:"the .PGM file, relative to the workspace"`
 }
+
+type whatWasPlayedIn struct {
+	N       int    `json:"n,omitempty" jsonschema:"how many recent pad hits to show; missing = 5"`
+	Program string `json:"program,omitempty" jsonschema:"file name of the program loaded on the MPC, such as Kit01.pgm; remembered for this session"`
+}
+
+type nameSoundIn struct {
+	Name string `json:"name" jsonschema:"the name to give, such as snare or rock kit"`
+	Kind string `json:"kind,omitempty" jsonschema:"sample (default): name the newest hit's sample; program: name the program"`
+}
+
+type listSoundsIn struct{}
+
+type playSequenceIn struct {
+	Path string `json:"path" jsonschema:"the .SEQ file, relative to the workspace"`
+}
+
+type stopPlaybackIn struct{}
 
 // text wraps a tool's text result; an error becomes a tool error the model can read.
 func text(s string, err error) (*mcp.CallToolResult, any, error) {
@@ -79,6 +97,46 @@ func Register(srv *mcp.Server, t *Tools) {
 	})
 }
 
+// RegisterLive adds the tools that use the running editor (MIDI) and the
+// sound-name list.
+func RegisterLive(srv *mcp.Server, t *Tools) {
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "what_was_played",
+		Description: "Show the last pads hit on the MPC 1000, newest first: pad, MIDI note, velocity, sample and program. " +
+			"Needs the MPC Editor running with its MIDI input set. If the program is unknown, ask the user which program is loaded " +
+			"and pass it as program. It does not change files.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in whatWasPlayedIn) (*mcp.CallToolResult, any, error) {
+		return text(t.WhatWasPlayed(in.N, in.Program))
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "name_sound",
+		Description: "Give a name to the sound of the newest pad hit on the MPC (\"this one is the snare\"), so it can be found " +
+			"later by that name. kind sample (default) saves the sample, program and pad; kind program saves the program. " +
+			"It saves to the editor's database only; it does not change MPC files.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in nameSoundIn) (*mcp.CallToolResult, any, error) {
+		return text(t.NameSound(in.Name, in.Kind))
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "list_sounds",
+		Description: "List every sound name saved with name_sound, with its sample or program and pad. It does not change files.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listSoundsIn) (*mcp.CallToolResult, any, error) {
+		return text(t.ListSounds())
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "play_sequence",
+		Description: "Play a workspace sequence on the MPC 1000 over MIDI, with the MPC's own sounds. Needs the MPC Editor " +
+			"running with its MIDI output set. It does not change files.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in playSequenceIn) (*mcp.CallToolResult, any, error) {
+		return text(t.PlaySequence(in.Path))
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "stop_playback",
+		Description: "Stop play_sequence and send all-notes-off to the MPC. It does not change files.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ stopPlaybackIn) (*mcp.CallToolResult, any, error) {
+		return text(t.StopPlayback())
+	})
+}
+
 // Main runs "mpc_editor mcp [--workspace DIR] [--editor URL]": an MCP server
 // on stdin/stdout. Everything else (logs, errors) goes to stderr, because
 // stdout carries the MCP messages. It returns the process exit code.
@@ -116,6 +174,7 @@ func Main(args []string, stderr io.Writer) int {
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "mpc_editor", Version: Version}, nil)
 	Register(srv, tools)
+	RegisterLive(srv, tools)
 	log.Printf("mcp: workspace %s", ws)
 	if err := srv.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Printf("mcp: %v", err)
