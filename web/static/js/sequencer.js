@@ -973,6 +973,7 @@ const SequencePlayer = (function() {
             var path = grid.dataset.seqPath;
             if (!path) return;
             var body = new URLSearchParams({ path: path });
+            if (typeof LiveView !== 'undefined') LiveView.ownWrite();
             fetch('/sequence/toggle-loop', { method: 'POST', body: body })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
@@ -1163,6 +1164,7 @@ const SequenceEditor = (function() {
         var meta = gridMeta();
         if (!meta) return;
         var body = new URLSearchParams(Object.assign({ path: meta.path, pgm: meta.pgm, tsig: meta.tsig, division: meta.division, track: meta.track }, params));
+        if (typeof LiveView !== 'undefined') LiveView.ownWrite();
         fetch('/sequence/event/edit', { method: 'POST', body: body })
             .then(function(r) {
                 if (!r.ok) return r.text().then(function(t) { console.error('seq edit error:', t); });

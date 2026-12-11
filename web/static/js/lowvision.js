@@ -54,3 +54,110 @@ var LowVision = (function () {
         scale: scale,
     };
 })();
+
+// Live view: redraws the open sequence when another program changes its file
+// (for example a copy from the MPC's card in Explorer). Polls
+// GET /api/file/stamp once a second while #seq-step-grid is in the page.
+// Runs in normal mode too. The editor's own writes call LiveView.ownWrite()
+// first, so they do not count as "another program".
+var LiveView = (function () {
+    var POLL_MS = 1000;
+    var QUIET_MS = 3000;    // after our own write: wait, then take a new baseline
+    var BANNER_MS = 4000;
+
+    var path = null;        // file being watched
+    var baseline = null;    // stamp of the version now drawn
+    var gridEl = null;      // grid element the baseline belongs to
+    var quietUntil = 0;
+    var timer = null;
+    var busy = false;
+
+    function grid() { return document.getElementById('seq-step-grid'); }
+
+    function stop() {
+        if (timer) clearInterval(timer);
+        timer = null; path = null; baseline = null; gridEl = null;
+    }
+
+    function watch(p) {
+        if (!p) return;
+        if (timer && p === path) return;
+        stop();
+        path = p;
+        timer = setInterval(tick, POLL_MS);
+    }
+
+    function ownWrite() {
+        baseline = null;
+        quietUntil = Date.now() + QUIET_MS;
+    }
+
+    function trackValue() {
+        var sel = document.getElementById('seq-track-select');
+        if (sel) return sel.value;
+        var g = grid();
+        return (g && g.dataset.seqTrack) || '-1';
+    }
+
+    function redraw(g) {
+        var q = new URLSearchParams({
+            path: g.dataset.seqPath,
+            pgm: g.dataset.seqPgm || '',
+            tsig: g.dataset.seqTsig || '4_4',
+            division: g.dataset.seqDivision || '24',
+            track: trackValue()
+        });
+        htmx.ajax('GET', '/sequence?' + q.toString(), { target: '#sequence-grid', swap: 'innerHTML' });
+        showBanner('Updated by another program');
+    }
+
+    function showBanner(text) {
+        var b = document.getElementById('lv-banner');
+        if (!b) {
+            b = document.createElement('div');
+            b.id = 'lv-banner';
+            b.className = 'lv-banner';
+            b.setAttribute('role', 'status');
+            document.body.appendChild(b);
+        }
+        b.textContent = text;
+        b.hidden = false;
+        clearTimeout(b._hideTimer);
+        b._hideTimer = setTimeout(function () { b.hidden = true; }, BANNER_MS);
+    }
+
+    function tick() {
+        var g = grid();
+        if (!g || g.dataset.seqPath !== path) { stop(); return; }
+        if (busy || Date.now() < quietUntil) return;
+        if (g !== gridEl) { gridEl = g; baseline = null; }  // new grid drawn: re-baseline
+        busy = true;
+        fetch('/api/file/stamp?path=' + encodeURIComponent(path), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data || !data.stamp) return;
+                if (grid() !== g || Date.now() < quietUntil) return;  // page changed meanwhile
+                if (baseline === null) { baseline = data.stamp; return; }
+                if (data.stamp !== baseline) {
+                    baseline = data.stamp;
+                    redraw(g);
+                }
+            })
+            .catch(function () {})
+            .then(function () { busy = false; });
+    }
+
+    function startIfGrid() {
+        var g = grid();
+        if (g && g.dataset.seqPath) watch(g.dataset.seqPath);
+    }
+
+    document.addEventListener('DOMContentLoaded', startIfGrid);
+    document.addEventListener('htmx:afterSwap', startIfGrid);
+    document.addEventListener('htmx:beforeRequest', function (e) {
+        var p = e.detail && e.detail.pathInfo && e.detail.pathInfo.requestPath;
+        if (p && p.indexOf('/sequence/update') === 0) ownWrite();
+    });
+
+    return { watch: watch, stop: stop, ownWrite: ownWrite };
+})();

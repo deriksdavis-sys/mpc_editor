@@ -63,6 +63,7 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `POST /sequence/event/edit` | Toggle / move / delete / multi-select operations on events |
 | `POST /sequence/toggle-loop` | Toggle the loop flag; returns JSON `{"loop":bool}` |
 | `GET /sequence/events` | JSON event list for JS playback engine |
+| `GET /api/file/stamp` | `{"stamp":"<modtime>-<size>"}` for a workspace file; the live view polls it to redraw a sequence another program changed (403 outside the workspace) |
 | `POST /sequence/update` | Update BPM/bars; re-renders grid partial |
 | `GET /browse` | Workspace file tree (HTMX partial) |
 | `GET /browse/search` | Catalog search: `q` text, repeatable `chips` (subcategory filters), `favorites=1` |

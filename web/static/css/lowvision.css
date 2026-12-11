@@ -216,3 +216,24 @@ body.lv .seq-meta-version,
 body.lv .bank-header-cell {
     color: var(--lv-muted);
 }
+
+/* ---- Live view banner (all modes) -------------------------------------- */
+
+/* "Updated by another program": yellow on black, large, fixed at the bottom. */
+.lv-banner {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    padding: .5em 1em;
+    background: #000;
+    color: #ffd700;
+    border-top: 4px solid #ffd700;
+    font-size: 1.5em;
+    font-weight: bold;
+    text-align: center;
+}
+.lv-banner[hidden] { display: none; }
+/* In low-vision mode the banner follows the chosen size (body text is not scaled). */
+body.lv .lv-banner { font-size: calc(20px * var(--ui-scale, 1)); }
