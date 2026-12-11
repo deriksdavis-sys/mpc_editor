@@ -87,3 +87,132 @@ body.lv .seq-grid-scroll {
     overflow: auto;
     max-width: 100%;
 }
+
+/* ---- Step grid ---------------------------------------------------------- */
+
+/* Velocity as a number in each active cell: only in low-vision mode. */
+.step-cell .vel { display: none; }
+
+body.lv .step-cell .vel {
+    display: block;
+    font-size: calc(11px * var(--ui-scale, 1));
+    font-weight: bold;
+    line-height: 1;
+    color: #000;
+}
+body.lv .step-cell.step-active .step-dot { display: none; }
+
+/* Active cell: yellow, brighter for higher velocity, black number on top.
+   !important because the template sets background and opacity inline. */
+body.lv .step-cell.step-active {
+    background: hsl(50 100% calc(25% + var(--vel, 100) * 0.35%)) !important;
+    opacity: 1 !important;
+}
+body.lv .step-cell { background: #111; border: 1px solid #555; }
+
+/* Thick, easy-to-see beat and bar lines. */
+body.lv .step-cell.beat-start { border-left: 2px solid #ccc; }
+body.lv .step-cell.bar-start  { border-left: 4px solid #fff; }
+
+/* Pad label and sample name: large, bold, wrap instead of "…". */
+body.lv .track-label,
+body.lv .track-sample-name {
+    font-size: calc(11px * 1.3 * var(--ui-scale, 1));   /* 1.3 x the normal 11 px label */
+    font-weight: bold;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+}
+body.lv .track-label { color: var(--lv-accent); }
+body.lv .track-sample-name { color: var(--lv-text); }
+
+/* Large position readout: Bar · Beat · Step of the playhead. */
+.lv-position { display: none; }
+body.lv .lv-position {
+    display: block;
+    flex-basis: 100%;
+    min-height: 1.4em;
+    margin-top: .3em;
+    font-size: calc(16px * var(--ui-scale, 1));
+    font-weight: bold;
+    color: var(--lv-accent);
+}
+
+/* ---- Program pad grid ------------------------------------------------ */
+
+/* Rows grow with the text; label and sample name on two lines, full width. */
+body.lv .pad-grid {
+    aspect-ratio: auto;
+    grid-template-rows: none;
+    grid-auto-rows: minmax(4em, auto);
+}
+body.lv .pad-btn {
+    background: #111;
+    border: 3px solid var(--lv-border);
+    color: var(--lv-text);
+}
+body.lv .pad-btn.has-sample { background: #1d2b00; }
+body.lv .pad-btn.selected { border-color: var(--lv-accent); box-shadow: 0 0 0 3px var(--lv-accent); }
+body.lv .pad-number,
+body.lv .pad-name {
+    display: block;
+    width: 100%;
+    color: var(--lv-text);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+body.lv .pad-number { color: var(--lv-accent); }
+body.lv .pad-name { font-size: calc(11px * var(--ui-scale, 1)); }
+
+/* ---- Fixes found in the manual check at 28 and 72 px ---------------------- */
+
+/* Long file paths wrap instead of running off the page. */
+body.lv .sequence-file-location,
+body.lv .sequence-path {
+    overflow-wrap: anywhere;
+}
+
+/* Form controls do not inherit text size by default: give them the scaled size. */
+body.lv button,
+body.lv input,
+body.lv select,
+body.lv textarea {
+    font-size: calc(12px * var(--ui-scale, 1));
+}
+body.lv input[type="number"],
+body.lv .seq-meta-input {
+    width: 5em;
+}
+
+/* Track buttons (preview, mute, solo) grow with the text. */
+body.lv .track-preview-btn,
+body.lv .track-mute-btn,
+body.lv .track-solo-btn {
+    width: auto;
+    height: auto;
+    min-width: 1.6em;
+    line-height: 1.2;
+    padding: 0 .2em;
+}
+
+/* Ruler rows above the grid: fixed heights in style.css, scaled here. */
+body.lv .seq-ruler-beats-row { height: calc(22px * var(--ui-scale, 1)); }
+body.lv .seq-ruler-div-row   { height: calc(12px * var(--ui-scale, 1)); }
+body.lv .seq-ruler-sec-row   { height: calc(20px * var(--ui-scale, 1)); }
+body.lv .seq-ruler-sec-label { top: calc(8px * var(--ui-scale, 1)); }
+body.lv .seq-ruler-mark-bar,
+body.lv .seq-ruler-mark-beat { color: var(--lv-text); }
+
+/* Grey helper labels become near-white on black. */
+body.lv .sequence-file-location,
+body.lv .seq-mode-label,
+body.lv .seq-mode-sep,
+body.lv .seq-meta-label,
+body.lv .seq-meta-version,
+body.lv .bank-header-cell {
+    color: var(--lv-muted);
+}

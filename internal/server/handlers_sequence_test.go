@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -951,5 +952,40 @@ func TestSequenceNoteVariationIsShown(t *testing.T) {
 	}
 	if len(resp.Events) != 1 || resp.Events[0].Variation != "Tune -20" {
 		t.Fatalf("events = %+v", resp.Events)
+	}
+}
+
+// Low-vision mode shows velocity as a number in each active step cell.
+func TestSequenceGridShowsVelocityNumbers(t *testing.T) {
+	srv := testServer(t)
+	seqPath := testdataPath(filepath.Join("seq", "Sequence01.SEQ"))
+	sequence, err := seq.Open(seqPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first *seq.Event
+	for i := range sequence.Events {
+		if sequence.Events[i].IsNote() {
+			first = &sequence.Events[i]
+			break
+		}
+	}
+	if first == nil {
+		t.Fatal("Sequence01.SEQ has no note events")
+	}
+
+	req := httptest.NewRequest("GET", "/sequence?path="+url.QueryEscape(seqPath), http.NoBody)
+	req.Header.Set("HX-Request", "true")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `class="vel"`) {
+		t.Error(`step grid has no class="vel" velocity numbers`)
+	}
+	if want := fmt.Sprintf(">%d</span>", first.Velocity); !strings.Contains(body, want) {
+		t.Errorf("step grid has no %q for the first note (velocity %d)", want, first.Velocity)
 	}
 }

@@ -17,7 +17,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { browserName: 'chromium' },
+      // PW_CHANNEL=chrome (or msedge) uses an installed browser instead of the
+      // downloaded one, for machines where `playwright install` cannot finish.
+      use: { browserName: 'chromium', channel: process.env.PW_CHANNEL || undefined },
     },
   ],
   webServer: {

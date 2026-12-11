@@ -83,8 +83,9 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `wav_detail_player.js` | WAV detail panel transport controls |
 | `wav_waveform.js` | WAV detail panel waveform canvas |
 | `waveform.js` | Slicer waveform canvas |
+| `lowvision.js` | `LowVision` — playhead position readout (Bar · Beat · Step) and current `--ui-scale` for low-vision mode |
 
-`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js` and `sequencer.js`.
+`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js` and `sequencer.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
 
 ### Audio pipeline (`internal/audio/`)
 

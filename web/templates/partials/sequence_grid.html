@@ -51,9 +51,9 @@
                     data-dur="{{$step.Duration}}"
                     data-tick="{{$step.Tick}}"
                     {{if $step.Variation}}data-variation="{{$step.Variation}}"{{end}}
-                    title="vel:{{$step.Velocity}}{{if $step.Variation}} · {{$step.Variation}}{{end}}" style="background-color: {{if $padColor}}{{$padColor}}{{else}}{{velocityColor $step.Velocity}}{{end}}; opacity: {{velocityOpacity $step.Velocity}}"
+                    title="vel:{{$step.Velocity}}{{if $step.Variation}} · {{$step.Variation}}{{end}}" style="--vel: {{$step.Velocity}}; background-color: {{if $padColor}}{{$padColor}}{{else}}{{velocityColor $step.Velocity}}{{end}}; opacity: {{velocityOpacity $step.Velocity}}"
                     {{end}}>
-                    {{if $step.Active}}<span class="step-dot{{if $step.Variation}} step-dot-variation{{end}}"></span>{{end}}
+                    {{if $step.Active}}<span class="step-dot{{if $step.Variation}} step-dot-variation{{end}}"></span><span class="vel">{{$step.Velocity}}</span>{{end}}
                 </td>
                 {{end}}
             </tr>
@@ -82,9 +82,9 @@
                     data-dur="{{$step.Duration}}"
                     data-tick="{{$step.Tick}}"
                     {{if $step.Variation}}data-variation="{{$step.Variation}}"{{end}}
-                    title="vel:{{$step.Velocity}}{{if $step.Variation}} · {{$step.Variation}}{{end}}" style="background-color: {{velocityColor $step.Velocity}}; opacity: {{velocityOpacity $step.Velocity}}"
+                    title="vel:{{$step.Velocity}}{{if $step.Variation}} · {{$step.Variation}}{{end}}" style="--vel: {{$step.Velocity}}; background-color: {{velocityColor $step.Velocity}}; opacity: {{velocityOpacity $step.Velocity}}"
                     {{end}}>
-                    {{if $step.Active}}<span class="step-dot{{if $step.Variation}} step-dot-variation{{end}}"></span>{{end}}
+                    {{if $step.Active}}<span class="step-dot{{if $step.Variation}} step-dot-variation{{end}}"></span><span class="vel">{{$step.Velocity}}</span>{{end}}
                 </td>
                 {{end}}
             </tr>

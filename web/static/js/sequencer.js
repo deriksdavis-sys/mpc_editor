@@ -31,6 +31,8 @@ const SequencePlayer = (function() {
     var STEP_PX = 36;      // pixels per step — constant in both views; piano roll derives PX_PER_TICK from this
     var PX_PER_TICK = 1.5; // updated per render: STEP_PX / ticksPerStep
     var TRACK_NAME_W = 140;
+    // Grid-view cells scale with --ui-scale (low-vision mode); the piano roll does not.
+    function uiScale() { return typeof LowVision !== 'undefined' ? LowVision.scale() : 1; }
     var TRACK_H = 32;
     var BANK_HEADER_H = 24;
 
@@ -63,6 +65,10 @@ const SequencePlayer = (function() {
     }
 
     function updatePlayhead(fractionalStep) {
+        if (typeof LowVision !== 'undefined') {
+            var pos = LowVision.positionFromStep(fractionalStep);
+            if (pos) LowVision.setPosition(pos.bar, pos.beat, pos.step);
+        }
         if (seqViewMode === 'continuous') {
             if (!contPlayheadEl) return;
             var fractionalTick = fractionalStep * seqTicksPerStep;
@@ -85,15 +91,17 @@ const SequencePlayer = (function() {
         // Auto-scroll to keep playhead visible (mirrors piano roll behavior).
         var gridScrollEl = document.getElementById('seq-grid-scroll');
         if (gridScrollEl) {
-            var visLeft = gridScrollEl.scrollLeft + TRACK_NAME_W;
+            var nameW = TRACK_NAME_W * uiScale();
+            var visLeft = gridScrollEl.scrollLeft + nameW;
             var visRight = gridScrollEl.scrollLeft + gridScrollEl.clientWidth;
             if (contentX < visLeft || contentX > visRight - 30) {
-                gridScrollEl.scrollLeft = Math.max(0, contentX - TRACK_NAME_W - 60);
+                gridScrollEl.scrollLeft = Math.max(0, contentX - nameW - 60);
             }
         }
     }
 
     function hidePlayhead() {
+        if (typeof LowVision !== 'undefined') LowVision.clearPosition();
         if (playheadEl) { playheadEl.style.display = 'none'; playheadEl = null; }
         if (contPlayheadEl) { contPlayheadEl.style.display = 'none'; contPlayheadEl = null; }
     }
@@ -232,7 +240,7 @@ const SequencePlayer = (function() {
 
         var timeline = document.createElement('div');
         timeline.className = 'seq-grid-ruler-timeline';
-        var built = buildRulerContent({ bars: bars, beatsPerBar: beatsPerBar, stepsPerBar: stepsPerBar, pxPerStep: STEP_PX, bpm: bpm });
+        var built = buildRulerContent({ bars: bars, beatsPerBar: beatsPerBar, stepsPerBar: stepsPerBar, pxPerStep: STEP_PX * uiScale(), bpm: bpm });
         timeline.style.width = built.totalPx + 'px';
         timeline.appendChild(built.el);
         rulerWrap.appendChild(timeline);
