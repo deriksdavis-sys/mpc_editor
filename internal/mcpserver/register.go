@@ -70,7 +70,9 @@ const pressButtonsDescription = "Press front-panel buttons on the MPC 1000 over 
 	"By default MAIN is pressed first, so the MPC starts from the MAIN screen; set from_main false to continue a command " +
 	"you just sent, and for transport buttons (START, PLAY, STOP) during playback, so the screen does not change. " +
 	"You cannot see the MPC's screen: count presses from a known screen, prefer number keys and ENTER over DATA +/-, " +
-	"and ask the user what the screen shows when you are not sure. Before any list that loads, saves, deletes, overwrites, " +
+	"and ask the user what the screen shows when you are not sure. Before a list of more than a few presses, tell the user " +
+	"\"Hands off the MPC until I say done\", and say \"done\" afterwards: a button the user presses meanwhile makes your count wrong. " +
+	"Before any list that loads, saves, deletes, overwrites, " +
 	"erases or records (REC, OVER DUB), or that ends with an F key or ENTER on a screen you have not confirmed with the user, " +
 	"tell the user exactly which buttons you will press and what they will do, and wait for their yes. " +
 	"Needs the MPC Editor running with its MIDI output set. It does not change files on the PC."
