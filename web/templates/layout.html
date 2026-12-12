@@ -19,6 +19,7 @@
                 <input type="hidden" id="save-pgm-path" value="{{.Session.FilePath}}">
                 <button onclick="openSaveConfirm()">Save</button>
                 <a href="/slicer" class="toolbar-link">Slicer</a>
+                <a href="/sequencer" class="toolbar-link">Sequencer</a>
                 <span class="toolbar-separator">|</span>
                 <button id="card-get-btn" onclick="CardSync.get()" title="Copy new and changed files from the MPC's card to the workspace">Get from MPC</button>
                 <button id="card-send-btn" onclick="CardSync.send()" title="Copy the open program and its samples to the MPC's card">Send to MPC</button>

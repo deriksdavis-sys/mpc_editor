@@ -536,6 +536,7 @@ func (s *Server) handleSequencePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.rememberSequence(r.Context(), path)
 	data := s.buildSequenceView(r, sequence, path)
 	data.LowVision, data.UIScale = lowVision, scale
 
@@ -804,10 +805,13 @@ func (s *Server) handleSequenceNew(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := strings.TrimSpace(r.FormValue("dir"))
 	if dir == "" {
+		// Next to the current program, unless that program is outside the
+		// workspace (the workspace was changed): then the workspace itself.
+		dir = s.session.WorkspacePath
 		if s.session.FilePath != "" {
-			dir = filepath.Dir(s.session.FilePath)
-		} else {
-			dir = s.session.WorkspacePath
+			if progDir := filepath.Dir(s.session.FilePath); s.validateWithinWorkspace(progDir) == nil {
+				dir = progDir
+			}
 		}
 	} else {
 		dir = s.resolvePath(dir)

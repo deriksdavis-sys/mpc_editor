@@ -315,3 +315,9 @@ body.lv .wav-bank-btn:focus-visible, body.lv .detail-tab:focus-visible {
     outline: calc(3px * var(--ui-scale, 1)) solid #ffd400;
     outline-offset: calc(-3px * var(--ui-scale, 1));
 }
+
+/* Step grid cursor: thick yellow frame. */
+body.lv #seq-step-grid .step-cell:focus {
+    outline: calc(3px * var(--ui-scale, 1)) solid #ffd400;
+    outline-offset: calc(-3px * var(--ui-scale, 1));
+}

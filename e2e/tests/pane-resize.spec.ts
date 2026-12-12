@@ -56,7 +56,8 @@ test('low-vision: dragging the line resizes the pane and is remembered', async (
   expect(after - before).toBeCloseTo(196 / 1400, 2);
   await page.reload();
   await page.locator('#panel-resizer').waitFor();
-  expect(await paneShare(page)).toBeCloseTo(after, 2);
+  // The stored width is applied on the next frame and then animates in.
+  await expect.poll(async () => Math.abs((await paneShare(page)) - after), { timeout: 2000 }).toBeLessThan(0.005);
 });
 
 test('the pane cannot be dragged below 15% or above 60%', async ({ page }) => {

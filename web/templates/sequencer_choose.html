@@ -1,0 +1,47 @@
+{{define "sequencer_choose.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MPC Editor - Sequencer</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/lowvision.css">
+</head>
+<body class="{{if .LowVision}}lv{{end}}" style="--ui-scale: {{.UIScale}}">
+    <header class="app-header">
+        <h1>{{template "brand_title.html" .}} &mdash; Sequencer</h1>
+    </header>
+    <main class="sequencer-choose">
+        <h2>Open a sequence</h2>
+        {{if .Sequences}}
+        <ul class="sequencer-list">
+            {{range .Sequences}}<li><a href="{{.URL}}">{{.Name}}</a></li>
+            {{end}}
+        </ul>
+        {{else}}
+        <p>There are no sequences in the workspace yet.</p>
+        {{end}}
+        <h2>New sequence</h2>
+        <form class="sequencer-new" onsubmit="return newSequence(event)">
+            <label for="new-seq-name">Name (up to 16 characters)</label>
+            <input id="new-seq-name" type="text" maxlength="16" required>
+            <button id="new-seq-btn" type="submit" class="btn">Create</button>
+            <p id="new-seq-error" class="sequencer-error" role="alert"></p>
+        </form>
+    </main>
+    <script>
+    function newSequence(e) {
+        e.preventDefault();
+        var body = new FormData();
+        body.append('name', document.getElementById('new-seq-name').value.trim());
+        fetch('/sequence/new', { method: 'POST', body: body })
+            .then(function(r) { return r.ok ? r.json() : r.text().then(function(t) { throw new Error(t); }); })
+            .then(function(d) { location.href = '/sequence?path=' + encodeURIComponent(d.seq_abs); })
+            .catch(function(err) { document.getElementById('new-seq-error').textContent = err.message; });
+        return false;
+    }
+    </script>
+</body>
+</html>
+{{end}}

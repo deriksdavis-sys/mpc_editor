@@ -13,6 +13,7 @@ const (
 	KeyMIDIIn        = "midi.in"           // MIDI input device name
 	KeyMIDIOut       = "midi.out"          // MIDI output device name
 	KeyMIDIChannel   = "midi.channel"      // default output channel "1"–"16"
+	KeySequencerLast = "sequencer.last"    // absolute path of the sequence used last
 )
 
 // GetSetting returns the value stored for key. ok is false when the key has

@@ -238,6 +238,7 @@ func (s *Server) renderDetailSEQ(w http.ResponseWriter, r *http.Request, path st
 		s.renderTemplate(w, "detail_seq.html", data)
 		return
 	}
+	s.rememberSequence(r.Context(), path)
 
 	// Default to the session program on initial load so the dropdown pre-selects it.
 	pgmRelPath := r.FormValue("pgm")

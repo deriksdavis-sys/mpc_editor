@@ -570,6 +570,7 @@ const SequencePlayer = (function() {
         restoreBankState();
         restoreViewLayout();
         renderGridRuler();
+        SequenceEditor.restoreGridCursor();
         // The DOM was replaced; force drawLoop to re-highlight the current step
         // on the next frame so the new cells pick up step-playing immediately.
         if (playing) currentStep = -1;
@@ -602,6 +603,7 @@ const SequencePlayer = (function() {
         renderGridRuler();
         if (document.getElementById('seq-step-grid')) SequenceEditor.activate();
         SequenceEditor.restoreSnapBtn();
+        SequenceEditor.restoreGridCursor();
     });
 
     function saveBankState() {
@@ -676,6 +678,7 @@ const SequencePlayer = (function() {
         }
         saveBankState();
         restoreBankState();
+        SequenceEditor.restoreGridCursor(); // the cursor may sit in a folded bank
     }
 
     function isPadAudible(padIndex) {
@@ -1689,6 +1692,8 @@ const SequenceEditor = (function() {
         detailBar = -1;
         detailIsMulti = false;
         detailFromCont = false;
+        // Opened from the keyboard: give the focus back to the cursor cell.
+        if (refocusGrid) { var c = cellAt(gridCursor); if (c) c.focus({ preventScroll: true }); }
     }
 
     // Close detail on click outside; clear selection on click outside grid/piano-roll.
@@ -1894,6 +1899,110 @@ const SequenceEditor = (function() {
 
     window.addEventListener('blur', cancelAllDrags);
 
+    // ---- step grid keys: one Tab stop, a cursor cell, arrows move it ----
+    // gridCursor keeps the cursor's place across grid redraws (every edit
+    // redraws the grid); refocusGrid puts the focus back after a key edit.
+
+    var gridCursor = null; // { pad, bar, step }
+    var refocusGrid = false;
+
+    function cursorCells() {
+        var grid = document.getElementById('seq-step-grid');
+        if (!grid) return [];
+        return Array.prototype.filter.call(grid.querySelectorAll('.step-cell'), function(c) {
+            return c.offsetParent !== null; // skips rows of folded banks
+        });
+    }
+
+    function cellAt(pos) {
+        if (!pos) return null;
+        return document.querySelector('#seq-step-grid .step-cell[data-pad="' + pos.pad +
+            '"][data-bar="' + pos.bar + '"][data-step="' + pos.step + '"]');
+    }
+
+    function placeCursor(cell, focus) {
+        var grid = document.getElementById('seq-step-grid');
+        if (!grid || !cell) return;
+        grid.querySelectorAll('.step-cell[tabindex="0"]').forEach(function(c) { c.tabIndex = -1; });
+        cell.tabIndex = 0;
+        gridCursor = { pad: cell.dataset.pad, bar: cell.dataset.bar, step: cell.dataset.step };
+        if (focus) {
+            cell.focus({ preventScroll: true });
+            cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+    }
+
+    // Called after the grid is drawn or redrawn.
+    function restoreGridCursor() {
+        var grid = document.getElementById('seq-step-grid');
+        if (!grid) return;
+        grid.querySelectorAll('.step-cell').forEach(function(c) { c.tabIndex = -1; });
+        var cell = cellAt(gridCursor);
+        if (!cell || cell.offsetParent === null) cell = cursorCells()[0] || grid.querySelector('.step-cell');
+        placeCursor(cell, refocusGrid);
+        refocusGrid = false;
+    }
+
+    function cursorMove(cell, key) {
+        var cells = cursorCells();
+        var row = cell.closest('tr');
+        var inRow = cells.filter(function(c) { return c.closest('tr') === row; });
+        var i = inRow.indexOf(cell);
+        if (key === 'ArrowLeft') return inRow[Math.max(0, i - 1)];
+        if (key === 'ArrowRight') return inRow[Math.min(inRow.length - 1, i + 1)];
+        if (key === 'Home') return inRow[0];
+        if (key === 'End') return inRow[inRow.length - 1];
+        // Up/Down: the same bar and step in the previous or next visible pad row.
+        var rows = [];
+        cells.forEach(function(c) { var r = c.closest('tr'); if (rows.indexOf(r) < 0) rows.push(r); });
+        var r = rows.indexOf(row) + (key === 'ArrowDown' ? 1 : -1);
+        if (r < 0 || r >= rows.length) return cell;
+        return rows[r].querySelector('.step-cell[data-bar="' + cell.dataset.bar + '"][data-step="' + cell.dataset.step + '"]') || cell;
+    }
+
+    function cellEdit(cell, action) {
+        var params = {
+            action: 'toggle', pad: parseInt(cell.dataset.pad), step: parseInt(cell.dataset.step),
+            bar: parseInt(cell.dataset.bar) || 1, velocity: 100, duration: 23
+        };
+        if (cell.classList.contains('step-active') && cell.dataset.tick) params.tick = parseInt(cell.dataset.tick);
+        placeCursor(cell, false);
+        refocusGrid = true;
+        postEdit(params);
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (!_editorActive) return;
+        var cell = e.target.closest && e.target.closest('#seq-step-grid .step-cell');
+        if (!cell || e.ctrlKey || e.metaKey || e.altKey) return;
+        var key = e.key;
+        var handled = true;
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].indexOf(key) >= 0) {
+            placeCursor(cursorMove(cell, key), true);
+        } else if (key === ' ') {
+            SequenceEditor.previewPad(parseInt(cell.dataset.pad));
+        } else if (key === 'Enter') {
+            if (mode === 'insert') {
+                cellEdit(cell);
+            } else if (mode === 'edit' && cell.classList.contains('step-active')) {
+                clearSelection();
+                detailPad = parseInt(cell.dataset.pad);
+                detailStep = parseInt(cell.dataset.step);
+                detailBar = parseInt(cell.dataset.bar) || 1;
+                detailFromCont = false;
+                var rect = cell.getBoundingClientRect();
+                openDetail(rect.right, rect.bottom, parseInt(cell.dataset.vel) || 100,
+                    parseInt(cell.dataset.dur) || 23, false, undefined, cell.dataset.variation);
+                refocusGrid = true;
+            }
+        } else if (key === 'Delete' && selectedCells.size === 0 && cell.classList.contains('step-active')) {
+            cellEdit(cell);
+        } else {
+            handled = false;
+        }
+        if (handled) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+
     function activate() { _editorActive = true; }
     function deactivate() { _editorActive = false; cancelAllDrags(); }
 
@@ -1912,6 +2021,7 @@ const SequenceEditor = (function() {
         isContInSelection: isContInSelection,
         toggleSnap: toggleSnap,
         restoreSnapBtn: restoreSnapBtn,
+        restoreGridCursor: restoreGridCursor,
         adjustBars: adjustBars,
         cancelAllDrags: cancelAllDrags
     };

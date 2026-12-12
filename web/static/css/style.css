@@ -4195,3 +4195,13 @@ body.pane-resizing .browser-layout { transition: none; }
 #file-nav .browser-entry:focus { outline: 2px solid #4a9eff; outline-offset: -2px; }
 .pad-btn:focus-visible, .bank-tab:focus-visible, .wav-bank-btn:focus-visible,
 .detail-tab:focus-visible { outline: 2px solid #4a9eff; outline-offset: 2px; }
+
+/* Sequencer chooser page (/sequencer when no sequence was used last). */
+.sequencer-choose { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; }
+.sequencer-list { list-style: none; padding: 0; }
+.sequencer-list a { display: block; padding: 0.4rem 0.6rem; }
+.sequencer-new { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.sequencer-error { color: #ff6b6b; width: 100%; }
+
+/* Step grid cursor (sequencer.js). */
+#seq-step-grid .step-cell:focus { outline: 2px solid #4a9eff; outline-offset: -2px; }
