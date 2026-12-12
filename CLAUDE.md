@@ -52,6 +52,7 @@ Single-binary local web app. Go `net/http` backend serves HTML partials; fronten
 
 - `internal/midi/` — Standard MIDI File (Type 0) writer/reader; the slicer export uses it to emit a `.mid` alongside slices
 - `internal/buttons/` — MPC button names → JJOS note-to-button notes on channel 16; used by `POST /api/midi/buttons` and the `press_buttons` MCP tool
+- `internal/cardsync/` — Get from MPC / Send to MPC copy rules (three-way compare against a last-sync record in SQLite; never deletes)
 - `internal/command/` — application-layer operations (import/validate samples, assign to pads, multisample layout) called by `handlers_assign.go`; no HTTP dependencies
 
 ### Database (`internal/db/`)
