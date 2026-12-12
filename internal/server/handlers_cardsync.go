@@ -66,7 +66,7 @@ func (s *Server) handleMPCSend(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	hint := "On the MPC: LOAD the program to use it."
+	hint := "On the MPC: LOAD the program, then on MAIN choose it for the track."
 	if seqPath != "" {
 		hint = "On the MPC: LOAD the sequence to use it."
 	}

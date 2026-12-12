@@ -240,7 +240,7 @@ func TestCardSendConflictReplace(t *testing.T) {
 	if string(pc) != string(onCard) {
 		t.Error("conflict not replaced after yes")
 	}
-	if !strings.Contains(body["summary"].(string), "On the MPC: LOAD the program to use it.") {
+	if !strings.Contains(body["summary"].(string), "On the MPC: LOAD the program, then on MAIN choose it for the track.") {
 		t.Errorf("summary = %q", body["summary"])
 	}
 }

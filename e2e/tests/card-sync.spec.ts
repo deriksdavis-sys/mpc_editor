@@ -68,7 +68,7 @@ test('Send copies the open program to the card', async ({ page }) => {
   await page.locator('#card-send-btn').click();
   await panelDone(page);
   expect(fs.existsSync(path.join(CARD_DIR, 'test.pgm'))).toBeTruthy();
-  await expect(page.locator('#card-summary')).toContainText('On the MPC: LOAD the program to use it.');
+  await expect(page.locator('#card-summary')).toContainText('On the MPC: LOAD the program, then on MAIN choose it for the track.');
 });
 
 test('Send conflict lists the files; Cancel leaves the card unchanged', async ({ page }) => {

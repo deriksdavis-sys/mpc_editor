@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Record is the state of one card file at the last Get or Send.
@@ -31,6 +32,8 @@ type Record struct {
 }
 
 // Records stores last-sync records, keyed by card-relative path ("A/x.wav").
+// Keys match without case, as on the FAT card: the MPC saves "Kit.pgm" back
+// as "KIT.PGM", and that is the same file.
 type Records interface {
 	Get(cardRel string) (Record, bool)
 	Put(cardRel string, r Record) error
@@ -191,12 +194,19 @@ func putCardRecord(rec Records, rel, cardPath, hash string, fail func(error)) {
 // record, which lets a large sample skip the slow hash over USB. Only WAV
 // files use it: programs and sequences have fixed or stable sizes, and the
 // MPC may save them with an unchanged date, so they are always hashed (they
-// are small).
+// are small). A date the MPC wrote is not trusted: the MPC1000 has no clock
+// and writes one fixed date (Go reads it as year 2185) on every file it saves.
 func sameStat(rel string, last Record, info os.FileInfo) bool {
-	if !strings.EqualFold(path.Ext(rel), ".wav") {
+	if !strings.EqualFold(path.Ext(rel), ".wav") || !clockDate(info.ModTime()) {
 		return false
 	}
 	return last.Size == info.Size() && last.ModTime == info.ModTime().UnixNano()
+}
+
+// clockDate reports whether t can come from a real clock: after 1980 (the
+// FAT start) and before 2100.
+func clockDate(t time.Time) bool {
+	return t.Year() > 1980 && t.Year() < 2100
 }
 
 // replaceIfUnchanged copies src over dst only if dst still has wantHash

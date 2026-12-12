@@ -5,17 +5,34 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
 )
 
-// memRecords is an in-memory Records for tests.
+// memRecords is an in-memory Records for tests. Keys match without case.
 type memRecords map[string]Record
 
-func (m memRecords) Get(rel string) (Record, bool)  { r, ok := m[rel]; return r, ok }
-func (m memRecords) Put(rel string, r Record) error { m[rel] = r; return nil }
+func (m memRecords) Get(rel string) (Record, bool) {
+	for k, r := range m {
+		if strings.EqualFold(k, rel) {
+			return r, true
+		}
+	}
+	return Record{}, false
+}
+
+func (m memRecords) Put(rel string, r Record) error {
+	for k := range m {
+		if strings.EqualFold(k, rel) {
+			delete(m, k)
+		}
+	}
+	m[rel] = r
+	return nil
+}
 
 var t0 = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
@@ -486,5 +503,79 @@ func TestGetKeepsPCEditMadeDuringCopy(t *testing.T) {
 	}
 	if len(res.Overwritten) != 0 || res.FromMPC["x.seq"] != side {
 		t.Errorf("Overwritten = %v, FromMPC = %v", res.Overwritten, res.FromMPC)
+	}
+}
+
+// mpcDate is the date the MPC1000 (JJOS, no clock) writes on every file it
+// saves. Seen on the real MPC on 2026-12-12: year 2185, the same on all files.
+var mpcDate = time.Unix(0, 6802270473709551616)
+
+// fakeInfo is an os.FileInfo with a chosen size and date. The MPC's date
+// cannot be set on a Windows file exactly (100 ns steps), so the size+date
+// check is tested directly.
+type fakeInfo struct {
+	os.FileInfo
+	size int64
+	mod  time.Time
+}
+
+func (f fakeInfo) Size() int64        { return f.size }
+func (f fakeInfo) ModTime() time.Time { return f.mod }
+
+func TestSameStatDistrustsMPCFixedDate(t *testing.T) {
+	rec := Record{Size: 4, ModTime: mpcDate.UnixNano()}
+	if sameStat("A/s.wav", rec, fakeInfo{size: 4, mod: mpcDate}) {
+		t.Error("sameStat trusted the MPC's fixed date; an MPC edit of the same size would be missed")
+	}
+	rec = Record{Size: 4, ModTime: t0.UnixNano()}
+	if !sameStat("A/s.wav", rec, fakeInfo{size: 4, mod: t0}) {
+		t.Error("sameStat did not trust a normal PC date")
+	}
+}
+
+func TestGetMPCUpperCaseSaveOverwritesUnchangedPC(t *testing.T) {
+	// The MPC saves "Kit.pgm" back as "KIT.PGM". FAT ignores case, so it
+	// is the same file and the record from the Send must still match.
+	card, pc := t.TempDir(), t.TempDir()
+	rec := memRecords{"Kit/Kit.pgm": synced("old", t0)}
+	write(t, pc, "Kit/KIT.PGM", "old", t0)
+	write(t, card, "Kit/KIT.PGM", "new on MPC", mpcDate)
+
+	res := Get(card, pc, rec)
+
+	if len(res.FromMPC) != 0 {
+		t.Errorf("FromMPC = %v, want none (the PC copy was not changed)", res.FromMPC)
+	}
+	if got := read(t, filepath.Join(pc, "Kit/KIT.PGM")); got != "new on MPC" {
+		t.Errorf("PC file = %q, want the MPC's version", got)
+	}
+}
+
+func TestSQLRecordsMatchWithoutCase(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	recs, err := NewSQLRecords(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r1, r2 := synced("one", t0), synced("two", t0)
+	if err := recs.Put("Kit/Kit.pgm", r1); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := recs.Get("KIT/KIT.PGM"); !ok || got != r1 {
+		t.Errorf("Get(other case) = %+v, %v; want %+v", got, ok, r1)
+	}
+	if err := recs.Put("Kit/KIT.PGM", r2); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := recs.Get("kit/kit.pgm"); !ok || got != r2 {
+		t.Errorf("Get after Put(other case) = %+v, %v; want %+v", got, ok, r2)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM card_sync`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("rows = %d (%v), want 1", n, err)
 	}
 }

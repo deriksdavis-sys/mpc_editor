@@ -362,15 +362,17 @@ func (s *Server) records() cardsync.Records {
 	return memoryRecords{}
 }
 
+// memoryRecords keeps records in memory when the database is not there.
+// Keys match without case, as cardsync.Records requires.
 type memoryRecords map[string]cardsync.Record
 
 func (m memoryRecords) Get(rel string) (cardsync.Record, bool) {
-	r, ok := m[rel]
+	r, ok := m[strings.ToLower(rel)]
 	return r, ok
 }
 
 func (m memoryRecords) Put(rel string, r cardsync.Record) error {
-	m[rel] = r
+	m[strings.ToLower(rel)] = r
 	return nil
 }
 
