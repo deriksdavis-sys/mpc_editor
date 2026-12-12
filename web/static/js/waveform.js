@@ -15,6 +15,7 @@ const Waveform = (function() {
         const container = canvas.parentElement;
         if (container) {
             canvas.width = container.clientWidth || 1000;
+            canvas.height = container.clientHeight || canvas.height;
         }
 
         fetch('/slicer/waveform?width=' + canvas.width)
@@ -144,6 +145,13 @@ const Waveform = (function() {
         if (panel && document.getElementById('waveform-canvas')) {
             load();
         }
+    });
+
+    // A new height from the drag edge (panes.js): draw sharp at that height.
+    window.addEventListener('pane-resize', function(e) {
+        if (!canvas || !canvas.parentElement || e.detail.target !== canvas.parentElement) return;
+        canvas.height = canvas.parentElement.clientHeight || canvas.height;
+        render();
     });
 
     return {

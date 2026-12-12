@@ -282,7 +282,18 @@ body.lv .browser-layout {
 /* The resize line: wider and in the high-contrast accent color. */
 body.lv .panel-resizer { width: calc(12px * var(--ui-scale, 1)); }
 body.lv .panel-resizer:hover,
+body.lv .panel-resizer:focus-visible,
 body.lv .panel-resizer.dragging { background: #ffd400; }
+/* Other drag lines and edges (panes.js): wide, yellow on hover/focus/drag. */
+body.lv .editor-layout {
+    grid-template-columns: minmax(0, var(--split-pgm, 360px)) calc(12px * var(--ui-scale, 1)) minmax(0, 1fr);
+}
+body.lv .pane-split, body.lv .pane-edge { background: #555; }
+body.lv .pane-edge { height: calc(12px * var(--ui-scale, 1)); }
+body.lv .pane-split:hover, body.lv .pane-split:focus-visible, body.lv .pane-split.dragging,
+body.lv .pane-edge:hover, body.lv .pane-edge:focus-visible, body.lv .pane-edge.dragging { background: #ffd400; }
+body.lv .fold-btn { border: 2px solid #fff; font-size: 1em; padding: 0 0.4em; }
+body.lv .fold-btn:focus-visible, body.lv .fold-btn:hover { border-color: #ffd400; }
 body.lv .browser-layout.panel-collapsed {
     grid-template-columns: calc(32px * var(--ui-scale, 1)) minmax(0, 1fr);
 }

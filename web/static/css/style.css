@@ -682,13 +682,16 @@ body {
 /* Legacy editor layout (used inside detail panel for PGM editing) */
 .editor-layout {
     display: grid;
-    grid-template-columns: 360px 1fr;
-    gap: 20px;
+    /* pad grid | drag line (panes.js) | pad settings */
+    grid-template-columns: minmax(0, var(--split-pgm, 360px)) 10px minmax(0, 1fr);
+    gap: 5px;
     max-width: 1200px;
 }
 
 /* Pad Section */
 .pad-section {
+    min-width: 0;
+    overflow-x: auto;
     background: #1e1e1e;
     border-radius: 8px;
     padding: 16px;
@@ -1115,6 +1118,8 @@ body {
 }
 
 .waveform-container {
+    height: 202px;
+    box-sizing: border-box;
     background: #0f0f0f;
     border: 1px solid #333;
     border-radius: 4px;
@@ -1125,6 +1130,7 @@ body {
 .waveform-container canvas {
     display: block;
     width: 100%;
+    height: 100%;
     cursor: crosshair;
 }
 
@@ -4118,7 +4124,41 @@ tr.pad-row:not(.has-events) .step-cell {
     background: rgba(74, 158, 255, 0.6);
 }
 .browser-layout.panel-collapsed .panel-resizer { display: none; }
-.browser-layout.resizing { transition: none; user-select: none; cursor: col-resize; }
+.panel-resizer:focus-visible { outline: none; background: rgba(74, 158, 255, 0.6); }
+
+/* Drag lines, drag edges and fold buttons for the other panes (panes.js). */
+body.pane-resizing { user-select: none; }
+body.pane-resizing .browser-layout { transition: none; }
+.pane-split {
+    cursor: col-resize;
+    border-radius: 4px;
+    background: #2a2a2a;
+}
+.pane-edge {
+    height: 10px;
+    margin: 2px 0 6px;
+    cursor: row-resize;
+    border-radius: 4px;
+    background: #2a2a2a;
+}
+.pane-split:hover, .pane-split.dragging, .pane-split:focus-visible,
+.pane-edge:hover, .pane-edge.dragging, .pane-edge:focus-visible {
+    outline: none;
+    background: rgba(74, 158, 255, 0.6);
+}
+.fold-btn {
+    background: none;
+    border: 1px solid #555;
+    border-radius: 4px;
+    color: inherit;
+    font-size: 0.8em;
+    margin-right: 8px;
+    padding: 0 6px;
+    cursor: pointer;
+    vertical-align: middle;
+}
+.fold-btn:hover, .fold-btn:focus-visible { border-color: #4a9eff; outline: none; }
+[data-fold].is-folded > :not(h3) { display: none !important; }
 
 /* Pad layout on the sample (WAV) screen, below the wave display. */
 .wav-pads .wav-pads-program,

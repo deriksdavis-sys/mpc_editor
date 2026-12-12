@@ -176,6 +176,8 @@ document.addEventListener('keydown', function(e) {
 // Called from both htmx:afterSettle (HTMX swaps) and tabs.js (fetch-based tab activations).
 function initDetailContent(el) {
     if (!el || !el.querySelector) return;
+    // Sizes first, so the waveform is drawn at its stored height.
+    if (typeof Panes !== 'undefined') Panes.scan(el);
     // Always clean up the WAV detail player when the detail panel content changes,
     // so audio stops and DOM refs are cleared even when switching to a non-WAV tab.
     if (typeof WavDetailPlayer !== 'undefined') WavDetailPlayer.cleanup();
@@ -695,46 +697,20 @@ const WorkspacePanel = (function() {
         apply();
     }
 
-    // Width: the user drags the line between the panes. Stored as a percent
-    // of the layout's width, from 15% to 60%; none stored = the CSS default.
-    var WIDTH_KEY = 'workspace-panel-width', MIN_PCT = 15, MAX_PCT = 60;
-
-    function setWidth(pct) {
-        var layout = document.getElementById('browser-layout');
-        if (layout) layout.style.setProperty('--pane-width', pct + '%');
-    }
-
+    // Width: the user drags the line between the panes (panes.js). Stored
+    // as a percent of the layout's width, from 15% to 60%; none stored = the
+    // CSS default.
     function initResizer() {
         var layout = document.getElementById('browser-layout');
         var handle = document.getElementById('panel-resizer');
-        if (!layout || !handle) return;
-        var saved = parseFloat(localStorage.getItem(WIDTH_KEY));
-        if (saved >= MIN_PCT && saved <= MAX_PCT) setWidth(saved);
-
-        var grab = 0, pct = null;
-        function move(e) {
-            var box = layout.getBoundingClientRect();
-            pct = (e.clientX - grab - box.left) / box.width * 100;
-            pct = Math.min(MAX_PCT, Math.max(MIN_PCT, pct));
-            setWidth(pct);
-        }
-        function up() {
-            document.removeEventListener('mousemove', move);
-            document.removeEventListener('mouseup', up);
-            layout.classList.remove('resizing');
-            handle.classList.remove('dragging');
-            if (pct !== null) localStorage.setItem(WIDTH_KEY, pct.toFixed(2));
-        }
-        handle.addEventListener('mousedown', function(e) {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            // Keep the point grabbed under the mouse: measure from the pane's edge.
-            grab = e.clientX - handle.parentElement.getBoundingClientRect().right;
-            pct = null;
-            layout.classList.add('resizing');
-            handle.classList.add('dragging');
-            document.addEventListener('mousemove', move);
-            document.addEventListener('mouseup', up);
+        if (!layout || !handle || typeof Panes === 'undefined') return;
+        Panes.split(handle, {
+            container: layout,
+            first: handle.parentElement,
+            cssVar: '--pane-width',
+            key: 'workspace-panel-width',
+            min: 15,
+            max: 60
         });
     }
 

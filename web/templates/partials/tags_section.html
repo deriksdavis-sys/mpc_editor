@@ -1,5 +1,5 @@
 {{define "tags_section.html"}}
-<div class="detail-section detail-tags" id="tags-section"{{if .OOBSwap}} hx-swap-oob="outerHTML:#tags-section"{{end}}>
+<div class="detail-section detail-tags" id="tags-section" data-fold="tags"{{if .OOBSwap}} hx-swap-oob="outerHTML:#tags-section"{{end}}>
     <h3>Tags</h3>
     <div class="tag-list">
         {{range .Tags}}

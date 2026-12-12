@@ -75,6 +75,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 
 | File | Responsibility |
 |------|---------------|
+| `panes.js` | `Panes` — drag lines (`data-split`), bottom drag edges (`data-resize-height`) and fold buttons (`data-fold`); sizes and folds in localStorage (`pane:*`); loaded before `app.js` |
 | `app.js` | Core init, HTMX event handlers, param/bank/pad tab highlighting, `initDetailContent`, Save/Settings/Mkdir modals, WAV browser preview, `SearchChips` (search + filter chips), `BrowseGroups`/`BrowseSort` (file-nav grouping and sort), `WorkspacePanel`, shared utilities |
 | `drag_drop.js` | Drag-and-drop onto pad buttons and slicer canvas, XHR file upload with progress bar |
 | `file_browser.js` | Context menu, inline rename, Delete modal, Move modal |
@@ -91,7 +92,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `waveform.js` | Slicer waveform canvas |
 | `lowvision.js` | `LowVision` — playhead position readout (Bar · Beat · Step) and current `--ui-scale` for low-vision mode |
 
-`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js` and `card_sync.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
+`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `panes.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js` and `card_sync.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
 
 ### Audio pipeline (`internal/audio/`)
 

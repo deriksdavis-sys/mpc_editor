@@ -961,6 +961,13 @@ const WavDetailPlayer = (function() {
         if (btn) btn.textContent = text;
     }
 
+    // A new waveform height from the drag edge (panes.js): resize the overlay.
+    window.addEventListener('pane-resize', function(e) {
+        if (!overlayCanvas || e.detail.target !== overlayCanvas.parentElement) return;
+        overlayCanvas.height = overlayCanvas.parentElement.clientHeight || overlayCanvas.height;
+        drawOverlay();
+    });
+
     return {
         init: init,
         cleanup: cleanup,

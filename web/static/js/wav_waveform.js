@@ -14,6 +14,7 @@ const WavWaveform = (function() {
         var container = canvas.parentElement;
         if (container) {
             canvas.width = container.clientWidth || 800;
+            canvas.height = container.clientHeight || 120;
         }
 
         fetch('/audio/waveform?path=' + encodeURIComponent(relPath) + '&width=' + canvas.width)
@@ -80,6 +81,13 @@ const WavWaveform = (function() {
             }
         }
     }
+
+    // A new height from the drag edge (panes.js): draw sharp at that height.
+    window.addEventListener('pane-resize', function(e) {
+        if (!canvas || !canvas.parentElement || e.detail.target !== canvas.parentElement) return;
+        canvas.height = canvas.parentElement.clientHeight || canvas.height;
+        render();
+    });
 
     return {
         load: load,
