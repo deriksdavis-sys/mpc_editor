@@ -69,6 +69,11 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `GET /api/midi/recent?n=5` | Last pad hits from the MPC, newest first, with pad and sample from the current view's program |
 | `POST /api/midi/play` / `POST /api/midi/stop` / `GET /api/midi/status` | Play a workspace sequence on the MPC over MIDI (409 when no output is chosen), stop it, and report `playing`/`pos` |
 | `POST /api/midi/buttons` | Press MPC buttons through the JJOS note-to-button map on channel 16 (form `keys`, e.g. `MAIN, F3, CURSOR DOWN x2`; `from_main=false` skips the leading MAIN). 400 for a bad key list (nothing is sent), 409 with no output. See `internal/buttons` |
+| `POST /api/mpc/get` | Start **Get from MPC**: open USB mode by buttons (`STOP, LOAD, F3`), copy new/changed card files into the workspace (`internal/cardsync`), eject, press MAIN. 202; 409 while a job runs or the editor plays a sequence |
+| `POST /api/mpc/send` | Start **Send to MPC** (form `seq` optional, `pick.<NAME>`=program path for ambiguous track programs). Sends the open program, or the sequence + its programs, + samples. 202 with `label`; 400 `No program is open.` or `{"choices":…}` |
+| `GET /api/mpc/job` | Job state: `kind`, `state` (`idle`/`running`/`needs_answer`/`done`/`failed`), `steps`, `conflicts`, `summary`, `error` |
+| `POST /api/mpc/answer` | Answer a Send conflict question (`replace=yes|no`); 409 when no question waits |
+| `GET /api/mpc/send-label` | What Send would send (`seq` optional), e.g. `Kit.pgm + 16 samples` |
 | `POST /sequence/update` | Update BPM/bars; re-renders grid partial |
 | `GET /browse` | Workspace file tree (HTMX partial) |
 | `GET /browse/search` | Catalog search: `q` text, repeatable `chips` (subcategory filters), `favorites=1` |

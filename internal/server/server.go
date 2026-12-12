@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/maxgarvey/mpc_editor/internal/cardsync"
 	"github.com/maxgarvey/mpc_editor/internal/db"
 	"github.com/maxgarvey/mpc_editor/internal/device"
 	"github.com/maxgarvey/mpc_editor/internal/scanner"
@@ -47,6 +49,20 @@ type Server struct {
 	lastDeviceKey   string // fingerprint of last rendered device status; "" = no device
 
 	midiState // MIDI link: ports, recent pad hits, player, current view (handlers_midi.go)
+	cardState // Get from MPC / Send to MPC job and card seams (cardjob.go)
+}
+
+// cardState holds the Get/Send job and the seams tests replace.
+type cardState struct {
+	cardMu         sync.Mutex // guards cardJob
+	cardJob        *cardJob
+	cardFind       func() (string, bool) // card root, present
+	cardEject      func(root string) error
+	cardWait       time.Duration // how long to wait for the card after F3, and for it to go after eject
+	cardWaitByHand time.Duration // how long to wait when the user opens USB mode by hand
+	cardPoll       time.Duration
+	cardButtons    bool // false with MPC_CARD_DIR: never press buttons
+	cardRecords    cardsync.Records
 }
 
 // New creates a new Server with the given embedded filesystem for templates and static assets.
@@ -107,6 +123,7 @@ func New(templateFS, staticFS fs.FS, sqlDB *sql.DB, queries *db.Queries) *Server
 
 	s.registerRoutes()
 	s.initMIDI()
+	s.initCardSync()
 
 	// Auto-scan workspace on startup (background, non-blocking).
 	go func() {
@@ -265,6 +282,13 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/midi/stop", s.handleMIDIStop)
 	s.mux.HandleFunc("/api/midi/status", s.handleMIDIStatus)
 	s.mux.HandleFunc("/api/midi/buttons", s.handleMIDIButtons)
+
+	// Get from MPC / Send to MPC
+	s.mux.HandleFunc("/api/mpc/get", s.handleMPCGet)
+	s.mux.HandleFunc("/api/mpc/send", s.handleMPCSend)
+	s.mux.HandleFunc("/api/mpc/job", s.handleMPCJob)
+	s.mux.HandleFunc("/api/mpc/answer", s.handleMPCAnswer)
+	s.mux.HandleFunc("/api/mpc/send-label", s.handleMPCSendLabel)
 	s.mux.HandleFunc("/api/programs", s.handleAPIPrograms)
 	s.mux.HandleFunc("/api/program-pads", s.handleAPIProgramPads)
 	s.mux.HandleFunc("/api/assign-to-program", s.handleAPIAssignToProgram)

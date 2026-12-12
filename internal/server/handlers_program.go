@@ -198,18 +198,7 @@ func (s *Server) handleProgramOpen(w http.ResponseWriter, r *http.Request) {
 		log.Printf("save preferences: %v", err)
 	}
 
-	// Populate sample matrix from program.
-	for i := 0; i < 64; i++ {
-		pad := prog.Pad(i)
-		for j := 0; j < 4; j++ {
-			name := pad.Layer(j).GetSampleName()
-			if name != "" {
-				sampleLibrary := filepath.Join(s.session.WorkspacePath, "sample_library")
-				ref := pgm.FindSampleInDirs(name, pgmDir, sampleLibrary, s.session.WorkspacePath)
-				s.session.Matrix.Set(i, j, &ref)
-			}
-		}
-	}
+	s.fillSampleMatrix(prog, pgmDir)
 
 	w.Header().Set("HX-Redirect", "/")
 	w.WriteHeader(http.StatusOK)

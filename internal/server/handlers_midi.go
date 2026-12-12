@@ -397,19 +397,10 @@ func (s *Server) handleMIDIButtons(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusConflict, msgNoOutput)
 		return
 	}
-	names := make([]string, 0, len(presses))
-	for _, p := range presses {
-		if err := out.Send(p.On()); err != nil {
-			jsonError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		time.Sleep(s.buttonHold)
-		if err := out.Send(p.Off()); err != nil {
-			jsonError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		names = append(names, p.Name)
-		time.Sleep(s.buttonGap)
+	names, err := s.pressButtons(presses)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pressed": names})
 }
