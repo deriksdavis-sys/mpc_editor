@@ -24,6 +24,7 @@ The editor's MCP mode: `mpc_editor mcp [--workspace DIR] [--editor URL]` runs a 
 | `name_sound` | Names the newest hit's sample (`kind` sample, the default) or program (`kind` program) in the sound-name list |
 | `list_sounds` | Every saved sound name |
 | `play_sequence` / `stop_playback` | Play a workspace sequence on the MPC over MIDI / stop it with all notes off |
+| `press_buttons` / `list_buttons` | Press MPC front-panel buttons through the JJOS note-to-button map on channel 16 (MAIN first by default; see `internal/buttons`) / list the button names. press_buttons has its own 20 s limit, because the editor pauses between presses |
 
 `track` is 1-based (0 or missing = all tracks) because JSON cannot tell a missing number from 0. Pad names come from the program the track names (`Track.PGMName`), found by file name in the workspace; when it is missing, the output says so.
 

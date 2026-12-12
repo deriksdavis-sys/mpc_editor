@@ -67,7 +67,7 @@ func TestMCPToolsOverProtocol(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "list_sequences list_sounds name_sound play_sequence read_program read_sequence show_grid stop_playback what_was_played"
+	want := "list_buttons list_sequences list_sounds name_sound play_sequence press_buttons read_program read_sequence show_grid stop_playback what_was_played"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("tools = %s\nwant    %s", got, want)
 	}

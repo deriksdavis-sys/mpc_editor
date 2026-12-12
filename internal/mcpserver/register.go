@@ -57,6 +57,13 @@ type playSequenceIn struct {
 
 type stopPlaybackIn struct{}
 
+type pressButtonsIn struct {
+	Keys     string `json:"keys" jsonschema:"button names separated by commas, such as MAIN, F3, CURSOR DOWN x2, 90, ENTER; see list_buttons"`
+	FromMain *bool  `json:"from_main,omitempty" jsonschema:"press MAIN first so the MPC starts from a known screen; missing = true"`
+}
+
+type listButtonsIn struct{}
+
 // text wraps a tool's text result; an error becomes a tool error the model can read.
 func text(s string, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil {
@@ -156,6 +163,23 @@ func RegisterLive(srv *mcp.Server, t *Tools) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ stopPlaybackIn) (*mcp.CallToolResult, any, error) {
 		return t.do(func() (string, error) { return t.StopPlayback() })
 	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "press_buttons",
+		Description: "Press front-panel buttons on the MPC 1000 over MIDI (JJOS note-to-button map on channel 16), in order. " +
+			"By default MAIN is pressed first, so the MPC starts from the MAIN screen; set from_main false only to continue " +
+			"a command you just sent. You cannot see the MPC's screen: count presses from a known screen, prefer number keys " +
+			"and ENTER over DATA +/-, and ask the user what the screen shows when you are not sure. Before pressing anything " +
+			"that saves, deletes, overwrites or erases on the MPC, tell the user exactly which buttons you will press and wait " +
+			"for their yes. Needs the MPC Editor running with its MIDI output set. It does not change files on the PC.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pressButtonsIn) (*mcp.CallToolResult, any, error) {
+		return t.do(func() (string, error) { return t.PressButtons(in.Keys, in.FromMain) })
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "list_buttons",
+		Description: "List every MPC 1000 button that press_buttons can press, with its MIDI note, and how to write keys. It does not change anything.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listButtonsIn) (*mcp.CallToolResult, any, error) {
+		return t.do(func() (string, error) { return t.ListButtons(), nil })
+	})
 }
 
 // Main runs "mpc_editor mcp [--workspace DIR] [--editor URL]": an MCP server
@@ -191,7 +215,7 @@ func Main(args []string, stderr io.Writer) int {
 
 	tools := &Tools{
 		EditorURL: *editor,
-		HTTP:      &http.Client{Timeout: 5 * time.Second},
+		HTTP:      &http.Client{Timeout: buttonTimeout + 5*time.Second}, // each call also has its own limit
 		DB:        sqlDB,
 		Refresh:   WorkspaceSource(*workspace, saved),
 	}

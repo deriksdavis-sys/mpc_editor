@@ -9,15 +9,21 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/maxgarvey/mpc_editor/internal/buttons"
 	"github.com/maxgarvey/mpc_editor/internal/db"
 	"github.com/maxgarvey/mpc_editor/internal/seq"
 )
 
 // liveTimeout bounds every call to the running editor.
 const liveTimeout = 3 * time.Second
+
+// buttonTimeout bounds press_buttons: the editor pauses 200 ms per press, and
+// a list holds up to 64 presses (about 13 s).
+const buttonTimeout = 20 * time.Second
 
 const (
 	msgEditorDown  = "The MPC Editor is not running. Start mpc_editor.exe first."
@@ -44,7 +50,12 @@ type recentReply struct {
 // connection failure becomes msgEditorDown; an error status becomes the
 // editor's own "error" message.
 func (t *Tools) editor(method, path string, form url.Values, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), liveTimeout)
+	return t.editorWithin(liveTimeout, method, path, form, out)
+}
+
+// editorWithin is editor with its own time limit.
+func (t *Tools) editorWithin(limit time.Duration, method, path string, form url.Values, out any) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	u := strings.TrimRight(t.EditorURL, "/") + path
 	var body io.Reader
@@ -307,4 +318,36 @@ func (t *Tools) StopPlayback() (string, error) {
 		return "", err
 	}
 	return "Stopped. All notes off was sent to the MPC.", nil
+}
+
+// PressButtons presses MPC buttons through the editor (JJOS note-to-button
+// map, channel 16). fromMain nil means true: MAIN is pressed first.
+func (t *Tools) PressButtons(keys string, fromMain *bool) (string, error) {
+	if strings.TrimSpace(keys) == "" {
+		return "", errors.New("No buttons given. Give one or more button names, separated by commas. Use list_buttons to see the names.")
+	}
+	main := fromMain == nil || *fromMain
+	var reply struct {
+		Pressed []string `json:"pressed"`
+	}
+	form := url.Values{"keys": {keys}, "from_main": {strconv.FormatBool(main)}}
+	if err := t.editorWithin(buttonTimeout, http.MethodPost, "/api/midi/buttons", form, &reply); err != nil {
+		return "", err
+	}
+	return "Pressed on the MPC: " + strings.Join(reply.Pressed, ", ") + ".", nil
+}
+
+// ListButtons lists every button press_buttons can press, and how to write keys.
+func (t *Tools) ListButtons() string {
+	var b strings.Builder
+	b.WriteString("MPC buttons that press_buttons can press (JJOS note-to-button map, MIDI channel 16):\n")
+	for _, p := range buttons.List() {
+		fmt.Fprintf(&b, "%s — note %d\n", p.Name, p.Note)
+	}
+	b.WriteString("\nHow to write keys: separate them with commas, for example \"MAIN, F3, CURSOR DOWN x2, 90, ENTER\". " +
+		"Add x3 after a name to press it 3 times. A number such as 90 presses one number key per digit. " +
+		"Also accepted: UP, DOWN, LEFT, RIGHT, DUB, BAR>>, <<BAR, STEP>>, <<STEP, TRACK SELECT 3. " +
+		"Say REC for the record button and RECORD MODE for the Record screen. At most 64 presses per call.\n" +
+		"Not in the map: track mute/solo, SHIFT, UNDO, ERASE, TAP TEMPO, MIDI/SYNC.")
+	return b.String()
 }

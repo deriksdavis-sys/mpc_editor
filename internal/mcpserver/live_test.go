@@ -28,7 +28,9 @@ type fakeEditor struct {
 	played    []string
 	stopped   int
 	noOutput  bool
-	workspace string // when set, play refuses paths outside it (403), like the editor
+	workspace string        // when set, play refuses paths outside it (403), like the editor
+	buttons   []url.Values  // forms seen by /api/midi/buttons
+	btnDelay  time.Duration // how long /api/midi/buttons takes
 }
 
 func (f *fakeEditor) start(t *testing.T) *Tools {
@@ -65,6 +67,20 @@ func (f *fakeEditor) start(t *testing.T) *Tools {
 		f.stopped++
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{"playing": false})
+	})
+	mux.HandleFunc("/api/midi/buttons", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		f.mu.Lock()
+		f.buttons = append(f.buttons, r.PostForm)
+		delay := f.btnDelay
+		f.mu.Unlock()
+		time.Sleep(delay)
+		if strings.Contains(r.PostForm.Get("keys"), "DWN") {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": `"CURSOR DWN" is not an MPC button name.`})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"pressed": []string{"MAIN", "STOP"}})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -227,5 +243,54 @@ func TestWhatWasPlayedShowsWorkspaceProgram(t *testing.T) {
 	}
 	if !strings.Contains(out, "program Kit01.pgm") || strings.Contains(out, full) {
 		t.Errorf("program should show as Kit01.pgm:\n%s", out)
+	}
+}
+
+func TestPressButtonsSendsKeys(t *testing.T) {
+	f := &fakeEditor{}
+	tools := f.start(t)
+	out, err := tools.PressButtons("STOP", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "Pressed on the MPC: MAIN, STOP." {
+		t.Fatalf("out = %q", out)
+	}
+	off := false
+	if _, err := tools.PressButtons("F3", &off); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.buttons) != 2 || f.buttons[0].Get("keys") != "STOP" || f.buttons[0].Get("from_main") != "true" ||
+		f.buttons[1].Get("from_main") != "false" {
+		t.Fatalf("forms = %v", f.buttons)
+	}
+}
+
+func TestPressButtonsEditorError(t *testing.T) {
+	tools := (&fakeEditor{}).start(t)
+	_, err := tools.PressButtons("MAIN, CURSOR DWN", nil)
+	if err == nil || !strings.Contains(err.Error(), "CURSOR DWN") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := tools.PressButtons("  ", nil); err == nil {
+		t.Fatal("empty keys: no error")
+	}
+}
+
+// A long key list takes the editor more than the 3 s of the other live tools.
+func TestPressButtonsSlowEditor(t *testing.T) {
+	f := &fakeEditor{btnDelay: 3500 * time.Millisecond}
+	tools := f.start(t)
+	if _, err := tools.PressButtons("STOP", nil); err != nil {
+		t.Fatalf("slow but working editor: %v", err)
+	}
+}
+
+func TestListButtons(t *testing.T) {
+	out := (&Tools{}).ListButtons()
+	for _, want := range []string{"MAIN — note 77", "F3 — note 95", "TRACK 16 — note 44", "x3"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }
