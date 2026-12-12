@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/maxgarvey/mpc_editor/internal/pgm"
 	"github.com/maxgarvey/mpc_editor/internal/seq"
@@ -38,6 +39,8 @@ type Tools struct {
 	mu sync.Mutex // one tool call at a time
 
 	loadedProgram string // program the user said is loaded on the MPC (what_was_played)
+
+	cardPoll time.Duration // how often get_from_mpc/send_to_mpc poll the job; 0 = 500 ms
 }
 
 // rel returns p relative to the workspace, with forward slashes, for output.

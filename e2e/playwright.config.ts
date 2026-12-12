@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import path from 'path';
+import { CARD_DIR } from './card-dir';
 
 export default defineConfig({
   testDir: './tests',
@@ -28,5 +29,7 @@ export default defineConfig({
     port: 8080,
     reuseExistingServer: true,
     timeout: 30_000,
+    // Get from MPC / Send to MPC use this folder as the card (card-sync.spec.ts).
+    env: { MPC_CARD_DIR: CARD_DIR },
   },
 });

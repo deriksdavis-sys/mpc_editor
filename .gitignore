@@ -53,3 +53,6 @@ dist-tauri/
 # Test residue: server tests must never write here, but keep it out of status noise
 internal/server/workspace/
 .aider*
+
+# e2e: the folder the test server treats as the MPC card (MPC_CARD_DIR)
+/e2e/test-card/

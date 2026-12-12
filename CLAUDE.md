@@ -82,6 +82,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `pad_assignment.js` | WAV-to-pad assignment, Drag-to-Pad modal, pad grid/params refresh, Sample Picker, Pad Picker |
 | `wav_pads.js` | `WavPads` — pad layout on the WAV screen: bank buttons, program chooser, "Saved" status after a drop |
 | `device_transfer.js` | MPC USB file transfer modal |
+| `card_sync.js` | `CardSync` — Get from MPC / Send to MPC buttons, Send label, progress panel (`#card-panel`) with the conflict question |
 | `audio.js` | `AudioPlayer` — Web Audio API playback, cache, pad invalidation |
 | `tabs.js` | `TabManager` — tab open/close/highlight, fetch-based tab activation |
 | `sequencer.js` | `SequencePlayer` / `SequenceEditor` — step grid playback and editing |
@@ -90,7 +91,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `waveform.js` | Slicer waveform canvas |
 | `lowvision.js` | `LowVision` — playhead position readout (Bar · Beat · Step) and current `--ui-scale` for low-vision mode |
 
-`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js` and `sequencer.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
+`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js` and `card_sync.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
 
 ### Audio pipeline (`internal/audio/`)
 

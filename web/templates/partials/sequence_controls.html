@@ -17,6 +17,7 @@
     <span class="seq-mode-sep seq-mpc-sep">|</span>
     <button class="btn-sm" id="seq-mpc-play" onclick="MPCLink.play('{{.Path}}')" title="Play this sequence on the MPC over MIDI">Play on MPC</button>
     <button class="btn-sm" id="seq-mpc-stop" onclick="MPCLink.stop()" title="Stop the MPC">Stop MPC</button>
+    <button class="btn-sm" id="seq-card-send" onclick="CardSync.send('{{.Path}}')" title="Copy this sequence, its programs and their samples to the MPC's card">Send to MPC</button>
     <div id="lv-position" class="lv-position" aria-live="off"></div>
 </div>
 {{end}}

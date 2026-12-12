@@ -61,7 +61,7 @@ type cardState struct {
 	cardWait       time.Duration // how long to wait for the card after F3, and for it to go after eject
 	cardWaitByHand time.Duration // how long to wait when the user opens USB mode by hand
 	cardPoll       time.Duration
-	cardButtons    bool // false with MPC_CARD_DIR: never press buttons
+	cardIsFolder   bool // MPC_CARD_DIR: the card is a plain folder; no buttons, no real eject
 	cardRecords    cardsync.Records
 }
 

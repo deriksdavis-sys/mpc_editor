@@ -64,6 +64,24 @@ type pressButtonsIn struct {
 
 type listButtonsIn struct{}
 
+type getFromMPCIn struct{}
+
+type sendToMPCIn struct {
+	Sequence string            `json:"sequence,omitempty" jsonschema:"workspace sequence to send with its programs and samples; empty = the program open in the editor"`
+	Replace  bool              `json:"replace,omitempty" jsonschema:"replace card files that were changed on the MPC; true only after the user said yes"`
+	Picks    map[string]string `json:"picks,omitempty" jsonschema:"for a track program name that matches more than one program: name -> workspace path of the program to use"`
+}
+
+const getFromMPCDescription = "Copy new and changed files from the MPC 1000's card to the workspace (Get from MPC). " +
+	"The editor opens USB mode by button presses, copies, ejects the card and presses MAIN. Before you call it, tell the user: " +
+	"\"Hands off the MPC until I say done.\" It does not change or delete files on the card, and it never deletes PC files. When both copies changed, the PC copy stays and the MPC's copy is " +
+	"saved beside it as \"name (from MPC)\". Unsaved work on the MPC is not on the card: ask the user to save on the MPC first."
+
+const sendToMPCDescription = "Copy the program open in the editor, or a sequence with its programs, and their samples to the MPC 1000's card " +
+	"(Send to MPC). The editor opens USB mode by button presses, copies, ejects and presses MAIN. Before you call it, tell the user: " +
+	"\"Hands off the MPC until I say done.\" If card files were changed on the MPC since the last sync, nothing is copied and the " +
+	"answer lists them: ask the user, and call again with replace=true only after the user said yes. It does not change PC files, and it never deletes files."
+
 // pressButtonsDescription tells Claude how to press buttons safely. The user
 // cannot easily read the MPC's screen, and Claude cannot see it at all.
 const pressButtonsDescription = "Press front-panel buttons on the MPC 1000 over MIDI (JJOS note-to-button map on channel 16), in order. " +
@@ -181,6 +199,18 @@ func RegisterLive(srv *mcp.Server, t *Tools) {
 		Description: pressButtonsDescription,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pressButtonsIn) (*mcp.CallToolResult, any, error) {
 		return t.do(func() (string, error) { return t.PressButtons(in.Keys, in.FromMain) })
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "get_from_mpc",
+		Description: getFromMPCDescription,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ getFromMPCIn) (*mcp.CallToolResult, any, error) {
+		return t.do(func() (string, error) { return t.GetFromMPC() })
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "send_to_mpc",
+		Description: sendToMPCDescription,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sendToMPCIn) (*mcp.CallToolResult, any, error) {
+		return t.do(func() (string, error) { return t.SendToMPC(in.Sequence, in.Replace, in.Picks) })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_buttons",

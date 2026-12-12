@@ -4128,3 +4128,25 @@ tr.pad-row:not(.has-events) .step-cell {
 .wav-pads .wav-pads-status { margin-top: 8px; min-height: 1.2em; color: #7fdc7f; }
 .wav-pads .wav-pads-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .wav-pads .wav-pads-picker[hidden] { display: none; }
+
+/* Get from MPC / Send to MPC progress panel (card_sync.js) */
+.card-send-label { font-size: 0.9em; opacity: 0.85; }
+.card-panel {
+    position: fixed; z-index: 1000; top: 4rem; left: 50%; transform: translateX(-50%);
+    width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 6rem); overflow-y: auto; overflow-x: hidden;
+    box-sizing: border-box; padding: 1rem 1.25rem; background: #111; color: #fff;
+    border: 3px solid #ffd400; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+    overflow-wrap: anywhere;
+}
+.card-panel[hidden] { display: none; }
+.card-title { margin: 0 0 0.5rem; font-size: 1.3em; }
+.card-steps { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.card-steps li { margin: 0.25rem 0; }
+.card-question { border-top: 2px solid #ffd400; padding-top: 0.5rem; margin-bottom: 0.75rem; }
+.card-question[hidden] { display: none; }
+.card-question button { margin-right: 0.5rem; }
+.card-choice { display: block; margin: 0.25rem 0; }
+.card-choice select { max-width: 100%; }
+.card-summary { white-space: pre-line; font-weight: bold; }
+.card-error { color: #ff8080; font-weight: bold; }
+.card-error:empty, .card-summary:empty { display: none; }

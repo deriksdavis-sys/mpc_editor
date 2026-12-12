@@ -20,6 +20,10 @@
                 <button onclick="openSaveConfirm()">Save</button>
                 <a href="/slicer" class="toolbar-link">Slicer</a>
                 <span class="toolbar-separator">|</span>
+                <button id="card-get-btn" onclick="CardSync.get()" title="Copy new and changed files from the MPC's card to the workspace">Get from MPC</button>
+                <button id="card-send-btn" onclick="CardSync.send()" title="Copy the open program and its samples to the MPC's card">Send to MPC</button>
+                <span id="card-send-label" class="card-send-label"></span>
+                <span class="toolbar-separator">|</span>
                 <span class="toolbar-label">Profile:</span>
                 <select name="profile" class="inline-form" hx-trigger="change" hx-post="/edit/profile">
                     <option value="MPC1000" {{if eq .Session.Profile.Name "MPC1000"}}selected{{end}}>MPC1000</option>
@@ -89,6 +93,7 @@
     <script src="/static/js/pad_assignment.js"></script>
     <script src="/static/js/wav_pads.js"></script>
     <script src="/static/js/device_transfer.js"></script>
+    <script src="/static/js/card_sync.js"></script>
     {{if .LastDetailRelPath}}
     <script>TabManager.initFromDOM('{{.LastDetailRelPath}}');</script>
     {{end}}

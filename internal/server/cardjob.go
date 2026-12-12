@@ -79,11 +79,11 @@ func (s *Server) initCardSync() {
 	s.cardWait = 20 * time.Second
 	s.cardWaitByHand = 120 * time.Second
 	s.cardPoll = 250 * time.Millisecond
-	s.cardButtons = true
+	s.cardIsFolder = false
 	s.cardFind = func() (string, bool) { return device.FindCard(device.CardLabel) }
 	s.cardEject = device.Eject
 	if dir := os.Getenv("MPC_CARD_DIR"); dir != "" {
-		s.cardButtons = false
+		s.cardIsFolder = true
 		s.cardFind = func() (string, bool) {
 			info, err := os.Stat(dir)
 			return dir, err == nil && info.IsDir()
@@ -154,7 +154,7 @@ func (s *Server) runCardJob(j *cardJob, work func(j *cardJob, root string) error
 
 	workErr := work(j, root)
 
-	ejected := false
+	ejected := s.cardIsFolder // a folder cannot be ejected, and does not go away
 	for try := 0; try < ejectTries && !ejected; try++ {
 		if err := s.cardEject(root); err != nil {
 			log.Printf("eject %s (try %d): %v", root, try+1, err)
@@ -172,6 +172,8 @@ func (s *Server) runCardJob(j *cardJob, work func(j *cardJob, root string) error
 	case !ejected:
 		fail(fmt.Sprintf("The card could not be ejected. Close any window that shows drive %s and press the button again.", root))
 		return
+	case s.cardIsFolder:
+		j.step("✓ Finished with the card folder")
 	case press:
 		j.step("✓ Card ejected, MPC back on MAIN")
 	default:
@@ -200,7 +202,7 @@ func (s *Server) waitCard(want bool, limit time.Duration) (string, bool) {
 
 // canPressButtons reports whether the job may press MPC buttons.
 func (s *Server) canPressButtons() bool {
-	if !s.cardButtons {
+	if s.cardIsFolder {
 		return false
 	}
 	s.midiMu.Lock()

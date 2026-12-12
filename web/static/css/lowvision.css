@@ -292,3 +292,7 @@ body.lv #file-nav { flex: none; overflow: visible; }
 /* Pad layout on the sample screen: the active bank in the accent colour. */
 body.lv .wav-pads .wav-bank-btn.active { background: #ffd400; color: #000; border-color: #ffd400; }
 body.lv .wav-pads .wav-pads-status { color: #ffd400; }
+
+/* Card panel: text scales with --ui-scale; the panel keeps to the window. */
+body.lv .card-panel { top: 1rem; width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); }
+body.lv .card-panel button { font-size: inherit; }

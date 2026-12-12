@@ -1,7 +1,10 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -58,7 +61,7 @@ func (s *Server) handleMPCSend(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(set.Choices) > 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
-			"error":   "Choose which program the sequence uses.",
+			"error":   s.choicesMessage(set.Choices),
 			"choices": set.Choices,
 		})
 		return
@@ -72,6 +75,29 @@ func (s *Server) handleMPCSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"job": "send", "label": set.Label})
+}
+
+// choicesMessage says, in one sentence per program, which workspace
+// programs a track's program name could mean.
+func (s *Server) choicesMessage(choices map[string][]string) string {
+	names := make([]string, 0, len(choices))
+	for name := range choices {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString("Choose which program the sequence uses.")
+	for _, name := range names {
+		var rels []string
+		for _, p := range choices[name] {
+			if rel, err := filepath.Rel(s.session.WorkspacePath, p); err == nil {
+				p = filepath.ToSlash(rel)
+			}
+			rels = append(rels, p)
+		}
+		fmt.Fprintf(&b, " %s could be %s.", name, strings.Join(rels, " or "))
+	}
+	return b.String()
 }
 
 func (s *Server) handleMPCJob(w http.ResponseWriter, r *http.Request) {

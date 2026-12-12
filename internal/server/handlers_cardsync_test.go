@@ -265,6 +265,10 @@ func TestCardSendAmbiguousProgramReturnsChoices(t *testing.T) {
 	if code != 400 || body["choices"] == nil {
 		t.Errorf("code %d body %v", code, body)
 	}
+	want := "Choose which program the sequence uses. KIT could be A/KIT.pgm or B/KIT.pgm."
+	if body["error"] != want {
+		t.Errorf("error = %q, want %q", body["error"], want)
+	}
 }
 
 func TestCardJobConflict409(t *testing.T) {
@@ -393,5 +397,32 @@ func TestCardJobIdleState(t *testing.T) {
 	srv, _, _ := cardTestServer(t)
 	if _, body := doMIDI(t, srv, "GET", "/api/mpc/job", nil); body["state"] != "idle" {
 		t.Errorf("state = %v, want idle", body["state"])
+	}
+}
+
+// MPC_CARD_DIR makes a plain folder the card (e2e tests): no buttons are
+// pressed and the job does not wait for the folder to disappear on eject.
+func TestCardFolderModeFinishesWithoutButtons(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MPC_CARD_DIR", dir)
+	srv, f := buttonTestServer(t)
+	srv.initCardSync()
+	srv.cardWait = 2 * time.Second
+	if err := os.WriteFile(filepath.Join(dir, "A.SEQ"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Now()
+	doMIDI(t, srv, "POST", "/api/mpc/get", url.Values{})
+	body := waitJob(t, srv)
+
+	if body["state"] != "done" {
+		t.Fatalf("body = %v", body)
+	}
+	if time.Since(start) > time.Second {
+		t.Errorf("took %v: the job waited for the folder to go away", time.Since(start))
+	}
+	if n := len(pressedNotes(f)); n != 0 {
+		t.Errorf("pressed %d buttons in folder mode", n)
 	}
 }
