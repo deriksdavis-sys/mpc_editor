@@ -232,6 +232,10 @@ func (s *Server) handleMIDISelect(w http.ResponseWriter, r *http.Request) {
 	if err != nil || ch < 1 || ch > 16 {
 		ch = 1
 	}
+	if ch == buttons.Channel {
+		jsonError(w, http.StatusBadRequest, fmt.Sprintf("Channel %d is the MPC's button channel: music on it would press buttons. Choose a channel from 1 to 15.", buttons.Channel))
+		return
+	}
 	for key, val := range map[string]string{db.KeyMIDIIn: in, db.KeyMIDIOut: out, db.KeyMIDIChannel: strconv.Itoa(ch)} {
 		if err := db.SetSetting(ctx, s.sqlDB, key, val); err != nil {
 			jsonError(w, http.StatusInternalServerError, err.Error())

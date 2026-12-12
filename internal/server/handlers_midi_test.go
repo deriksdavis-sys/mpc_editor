@@ -320,3 +320,30 @@ func TestMIDIButtonsNeedsOutput(t *testing.T) {
 		t.Fatal("sent with no output")
 	}
 }
+
+func TestMIDISelectRefusesButtonChannel(t *testing.T) {
+	srv, _ := midiTestServer(t)
+	selectPorts(t, srv, "", "Fake Out") // saves channel 10
+	code, body := doMIDI(t, srv, "POST", "/api/midi/select", url.Values{"out": {"Fake Out"}, "channel": {"16"}})
+	if code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400", code)
+	}
+	if e, _ := body["error"].(string); !strings.Contains(e, "button") {
+		t.Errorf("error = %q", e)
+	}
+	if ch := srv.midiChannel(context.Background()); ch != 10 {
+		t.Errorf("saved channel = %d, want 10 unchanged", ch)
+	}
+}
+
+func TestMIDIButtonsOnlyChannel16(t *testing.T) {
+	srv, f := buttonTestServer(t)
+	if code, _ := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"F3, 90, ENTER, track 16"}}); code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	for _, m := range f.messages() {
+		if m[0]&0x0F != 15 {
+			t.Fatalf("message % X is not on channel 16", m)
+		}
+	}
+}

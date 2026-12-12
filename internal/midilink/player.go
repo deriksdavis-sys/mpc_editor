@@ -2,10 +2,12 @@ package midilink
 
 import (
 	"errors"
+	"fmt"
 	"sort"
 	"sync"
 	"time"
 
+	"github.com/maxgarvey/mpc_editor/internal/buttons"
 	"github.com/maxgarvey/mpc_editor/internal/midiport"
 	"github.com/maxgarvey/mpc_editor/internal/seq"
 	"github.com/maxgarvey/mpc_editor/internal/seqtext"
@@ -107,6 +109,10 @@ func (p *Player) Play(s *seq.Sequence, defaultChannel int) error {
 	channels := map[byte]bool{}
 	for _, t := range sched {
 		channels[t.Msg[0]&0x0F] = true
+	}
+	if channels[buttons.Channel-1] {
+		return fmt.Errorf("midi: this sequence would play on MIDI channel %d, which is the MPC's button channel: "+
+			"its notes would press buttons. Use channel 1-15 for the music (in Settings or the track's MIDI channel)", buttons.Channel)
 	}
 
 	p.mu.Lock()

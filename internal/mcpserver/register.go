@@ -64,6 +64,17 @@ type pressButtonsIn struct {
 
 type listButtonsIn struct{}
 
+// pressButtonsDescription tells Claude how to press buttons safely. The user
+// cannot easily read the MPC's screen, and Claude cannot see it at all.
+const pressButtonsDescription = "Press front-panel buttons on the MPC 1000 over MIDI (JJOS note-to-button map on channel 16), in order. " +
+	"By default MAIN is pressed first, so the MPC starts from the MAIN screen; set from_main false to continue a command " +
+	"you just sent, and for transport buttons (START, PLAY, STOP) during playback, so the screen does not change. " +
+	"You cannot see the MPC's screen: count presses from a known screen, prefer number keys and ENTER over DATA +/-, " +
+	"and ask the user what the screen shows when you are not sure. Before any list that loads, saves, deletes, overwrites, " +
+	"erases or records (REC, OVER DUB), or that ends with an F key or ENTER on a screen you have not confirmed with the user, " +
+	"tell the user exactly which buttons you will press and what they will do, and wait for their yes. " +
+	"Needs the MPC Editor running with its MIDI output set. It does not change files on the PC."
+
 // text wraps a tool's text result; an error becomes a tool error the model can read.
 func text(s string, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil {
@@ -164,13 +175,8 @@ func RegisterLive(srv *mcp.Server, t *Tools) {
 		return t.do(func() (string, error) { return t.StopPlayback() })
 	})
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "press_buttons",
-		Description: "Press front-panel buttons on the MPC 1000 over MIDI (JJOS note-to-button map on channel 16), in order. " +
-			"By default MAIN is pressed first, so the MPC starts from the MAIN screen; set from_main false only to continue " +
-			"a command you just sent. You cannot see the MPC's screen: count presses from a known screen, prefer number keys " +
-			"and ENTER over DATA +/-, and ask the user what the screen shows when you are not sure. Before pressing anything " +
-			"that saves, deletes, overwrites or erases on the MPC, tell the user exactly which buttons you will press and wait " +
-			"for their yes. Needs the MPC Editor running with its MIDI output set. It does not change files on the PC.",
+		Name:        "press_buttons",
+		Description: pressButtonsDescription,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pressButtonsIn) (*mcp.CallToolResult, any, error) {
 		return t.do(func() (string, error) { return t.PressButtons(in.Keys, in.FromMain) })
 	})

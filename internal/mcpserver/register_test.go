@@ -131,3 +131,13 @@ func TestWorkspaceSourceFlagWins(t *testing.T) {
 		t.Errorf("flag workspace = %q, %v", got, err)
 	}
 }
+
+// Claude cannot see the MPC's screen, so the confirm rule must cover every
+// press that can lose work, including a final F key or ENTER.
+func TestPressButtonsDescriptionSafety(t *testing.T) {
+	for _, want := range []string{"loads", "saves", "deletes", "records", "REC", "OVER DUB", "F key or ENTER", "wait for their yes", "from_main false"} {
+		if !strings.Contains(pressButtonsDescription, want) {
+			t.Errorf("description lacks %q", want)
+		}
+	}
+}

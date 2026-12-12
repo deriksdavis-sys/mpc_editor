@@ -2,6 +2,7 @@ package midilink
 
 import (
 	"bytes"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -171,5 +172,26 @@ func TestPlayerConcurrentPlayThenStopSilences(t *testing.T) {
 	}
 	if p.Status().Playing {
 		t.Error("Status().Playing = true after Stop")
+	}
+}
+
+// Channel 16 belongs to the MPC's button map: music on it would press buttons.
+func TestPlayerRefusesButtonChannel(t *testing.T) {
+	trackOn16 := oneNoteSeq()
+	trackOn16.Tracks[0].MIDIChannel = 16
+	trackOn20 := oneNoteSeq() // 17-32 (MIDI out B) are clamped to 16
+	trackOn20.Tracks[0].MIDIChannel = 20
+	for name, c := range map[string]struct {
+		s  *seq.Sequence
+		ch int
+	}{"default 16": {oneNoteSeq(), 16}, "track 16": {trackOn16, 1}, "track 20": {trackOn20, 1}} {
+		out := &fakeOut{}
+		err := NewPlayer(out).Play(c.s, c.ch)
+		if err == nil || !strings.Contains(err.Error(), "16") {
+			t.Errorf("%s: err = %v, want a channel 16 refusal", name, err)
+		}
+		if len(out.all()) != 0 {
+			t.Errorf("%s: sent % x", name, out.all())
+		}
 	}
 }
