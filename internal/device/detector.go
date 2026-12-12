@@ -21,6 +21,7 @@ type MPCDevice struct {
 // Detector polls for MPC 1000 volumes mounted under a base path.
 type Detector struct {
 	basePath string // default "/Volumes"
+	finder   func() *MPCDevice
 	interval time.Duration
 	mu       sync.RWMutex
 	current  *MPCDevice
@@ -30,9 +31,18 @@ type Detector struct {
 type Option func(*Detector)
 
 // WithBasePath overrides the default "/Volumes" scan path (useful for tests).
+// It also makes the detector scan that folder on Windows.
 func WithBasePath(path string) Option {
 	return func(d *Detector) {
 		d.basePath = path
+		d.finder = func() *MPCDevice { return detectMPC(path) }
+	}
+}
+
+// WithFinder replaces how the card is found (used by tests).
+func WithFinder(f func() *MPCDevice) Option {
+	return func(d *Detector) {
+		d.finder = f
 	}
 }
 
@@ -49,6 +59,7 @@ func New(opts ...Option) *Detector {
 		basePath: "/Volumes",
 		interval: 3 * time.Second,
 	}
+	d.finder = defaultFinder(d)
 	for _, opt := range opts {
 		opt(d)
 	}
@@ -86,7 +97,7 @@ func (d *Detector) Scan() *MPCDevice {
 }
 
 func (d *Detector) scan() {
-	dev := detectMPC(d.basePath)
+	dev := d.finder()
 
 	d.mu.Lock()
 	prev := d.current
@@ -132,18 +143,22 @@ func detectMPC(basePath string) *MPCDevice {
 			continue
 		}
 
-		// Count .pgm files in the volume root (shallow).
-		pgmCount := countPGMFiles(volPath)
-
-		return &MPCDevice{
-			VolumeName:  name,
-			MountPath:   volPath,
-			HasAutoload: hasAutoload,
-			PGMCount:    pgmCount,
-		}
+		dev := detectVolume(name, volPath)
+		return &dev
 	}
 
 	return nil
+}
+
+// detectVolume describes the volume name mounted at volPath.
+func detectVolume(name, volPath string) MPCDevice {
+	info, err := os.Stat(filepath.Join(volPath, "AUTOLOAD"))
+	return MPCDevice{
+		VolumeName:  name,
+		MountPath:   volPath,
+		HasAutoload: err == nil && info.IsDir(),
+		PGMCount:    countPGMFiles(volPath),
+	}
 }
 
 // countPGMFiles counts .pgm files in a directory (non-recursive).

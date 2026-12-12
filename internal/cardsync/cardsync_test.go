@@ -14,7 +14,7 @@ import (
 // memRecords is an in-memory Records for tests.
 type memRecords map[string]Record
 
-func (m memRecords) Get(rel string) (Record, bool) { r, ok := m[rel]; return r, ok }
+func (m memRecords) Get(rel string) (Record, bool)  { r, ok := m[rel]; return r, ok }
 func (m memRecords) Put(rel string, r Record) error { m[rel] = r; return nil }
 
 var t0 = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)

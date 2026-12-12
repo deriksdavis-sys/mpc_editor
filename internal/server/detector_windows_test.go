@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// Device detection scans /Volumes (macOS). On Windows it must stay off and
-// the status endpoint must report "no device" rather than an error.
-func TestDetectorOffOnWindows(t *testing.T) {
+// On Windows the detector looks for a drive labelled MPC1000DISK, so it runs
+// there too; with no card the status endpoint reports "no device", not an error.
+func TestDetectorOnWindows(t *testing.T) {
 	s := testServer(t)
-	if s.detectorStarted {
-		t.Fatal("device detector started on Windows")
+	if !s.detectorStarted {
+		t.Fatal("device detector not started on Windows")
 	}
 
 	w := httptest.NewRecorder()

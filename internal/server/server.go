@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,7 +39,7 @@ type Server struct {
 	sqlDB           *sql.DB
 	scanner         *scanner.Scanner
 	detector        *device.Detector
-	detectorStarted bool // false on Windows (see New)
+	detectorStarted bool // true once New starts the detector
 	templates       *template.Template
 	startupScanDone chan struct{}
 	mux             *http.ServeMux
@@ -125,12 +124,10 @@ func New(templateFS, staticFS fs.FS, sqlDB *sql.DB, queries *db.Queries) *Server
 		s.refreshAllLibraryLinks(context.Background())
 	}()
 
-	// Start MPC device detection in background. It scans /Volumes (macOS),
-	// so it stays off on Windows; there the workspace is set by hand.
-	if runtime.GOOS != "windows" {
-		s.detectorStarted = true
-		go s.detector.Start(context.Background())
-	}
+	// Start MPC device detection in background: /Volumes on macOS, a drive
+	// labelled MPC1000DISK on Windows (see internal/device).
+	s.detectorStarted = true
+	go s.detector.Start(context.Background())
 
 	return s
 }

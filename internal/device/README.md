@@ -1,6 +1,6 @@
 # internal/device
 
-Polls for MPC 1000 devices connected as USB mass storage and exposes their mount path.
+Polls for MPC 1000 devices connected as USB mass storage and exposes their mount path. On Windows it looks for a removable drive labelled `MPC1000DISK` (`FindCard`); on macOS it scans `/Volumes`. `Eject(root)` ejects the card (Windows: File Explorer's "Eject", tested with the MPC1000; macOS: `diskutil eject`).
 
 ## Purpose
 
@@ -29,11 +29,11 @@ A volume is considered an MPC if it has an `AUTOLOAD` subdirectory or at least o
 
 ## Configuration
 
-`WithBasePath(path)` and `WithInterval(d)` options let tests override the defaults without touching the real filesystem.
+`WithBasePath(path)`, `WithFinder(f)` and `WithInterval(d)` options let tests override the defaults without touching the real filesystem.
 
 ## Platform Notes
 
-Currently only meaningful on macOS (`/Volumes`). On Linux, the base path would need to be overridden (e.g. `/media/user` or `/mnt`). No kernel USB events are used — pure filesystem polling.
+macOS scans `/Volumes`; Windows checks removable drives for the label `MPC1000DISK` (no "insert a disk" dialogs: critical-error boxes are switched off during the check). On Linux, the base path would need to be overridden (e.g. `/media/user` or `/mnt`). No kernel USB events are used — pure filesystem polling.
 
 ## Related Modules
 
