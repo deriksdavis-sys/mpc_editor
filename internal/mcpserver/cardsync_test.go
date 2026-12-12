@@ -36,13 +36,18 @@ func (f *fakeCardEditor) start(t *testing.T) *Tools {
 			reply(w, 409, map[string]any{"error": f.startErr})
 			return
 		}
-		f.started = append(f.started, "get")
+		_ = r.ParseForm()
+		f.started = append(f.started, "get?"+r.Form.Encode())
 		reply(w, 202, map[string]any{"job": "get"})
 	})
 	mux.HandleFunc("/api/mpc/send", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if f.startErr != "" {
+			reply(w, 409, map[string]any{"error": f.startErr})
+			return
+		}
 		f.started = append(f.started, "send?"+r.Form.Encode())
 		reply(w, 202, map[string]any{"job": "send", "label": "Kit.pgm + 1 sample"})
 	})
@@ -72,6 +77,12 @@ func job(state string, steps []string, summary, errMsg string, conflicts ...stri
 	return map[string]any{"state": state, "steps": steps, "summary": summary, "error": errMsg, "conflicts": conflicts}
 }
 
+// by sets who started the job and its kind.
+func by(j map[string]any, who, kind string) map[string]any {
+	j["by"], j["kind"] = who, kind
+	return j
+}
+
 func TestGetFromMPCTool(t *testing.T) {
 	f := &fakeCardEditor{states: []map[string]any{
 		job("running", []string{`Hands off the MPC until this says "Done".`}, "", ""),
@@ -86,7 +97,7 @@ func TestGetFromMPCTool(t *testing.T) {
 	if !strings.Contains(out, "✓ 2 new files") || !strings.HasSuffix(out, "Done.") {
 		t.Errorf("out = %q", out)
 	}
-	if len(f.started) != 1 || f.started[0] != "get" {
+	if len(f.started) != 1 || f.started[0] != "get?by=claude" {
 		t.Errorf("started = %v", f.started)
 	}
 }
@@ -103,7 +114,7 @@ func TestGetFromMPCToolReportsFailure(t *testing.T) {
 
 func TestGetFromMPCToolJoinsRunningJob(t *testing.T) {
 	f := &fakeCardEditor{startErr: "A Get or Send is already running.", states: []map[string]any{
-		job("done", []string{"a"}, "Done.", ""),
+		by(job("done", []string{"a"}, "Done.", ""), "claude", "get"),
 	}}
 	out, err := f.start(t).GetFromMPC()
 	if err != nil || !strings.HasSuffix(out, "Done.") {
@@ -162,5 +173,31 @@ func TestCardToolDescriptionsSafety(t *testing.T) {
 	}
 	if !strings.Contains(sendToMPCDescription, "replace=true only after the user said yes") {
 		t.Error("send_to_mpc description must say replace=true only after the user's yes")
+	}
+}
+
+func TestSendToMPCToolNeverAnswersThePagesQuestion(t *testing.T) {
+	f := &fakeCardEditor{startErr: "A Get or Send is already running.", states: []map[string]any{
+		by(job("needs_answer", []string{"a"}, "", "", "Kit/Kit.pgm"), "page", "send"),
+	}}
+	_, err := f.start(t).SendToMPC("", true, nil)
+	if err == nil || !strings.Contains(err.Error(), "started on the editor page") {
+		t.Errorf("err = %v", err)
+	}
+	if len(f.answers) != 0 {
+		t.Errorf("answered the page's question: %v", f.answers)
+	}
+}
+
+func TestGetFromMPCToolDoesNotJoinASend(t *testing.T) {
+	f := &fakeCardEditor{startErr: "A Get or Send is already running.", states: []map[string]any{
+		by(job("needs_answer", []string{"a"}, "", "", "Kit/Kit.pgm"), "claude", "send"),
+	}}
+	_, err := f.start(t).GetFromMPC()
+	if err == nil || !strings.Contains(err.Error(), "A Send to MPC is running") {
+		t.Errorf("err = %v", err)
+	}
+	if len(f.answers) != 0 {
+		t.Errorf("answered another job's question: %v", f.answers)
 	}
 }

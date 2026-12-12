@@ -119,7 +119,7 @@ func getOne(cardRoot, pcRoot, rel string, rec Records, res *GetResult) {
 		return
 	}
 	last, hasRec := rec.Get(rel)
-	cardUnchanged := hasRec && last.Size == info.Size() && last.ModTime == info.ModTime().UnixNano()
+	cardUnchanged := hasRec && sameStat(rel, last, info)
 
 	if _, err := os.Stat(pcPath); os.IsNotExist(err) {
 		r, err := copyFile(cardPath, pcPath)
@@ -149,12 +149,21 @@ func getOne(cardRoot, pcRoot, rel string, rec Records, res *GetResult) {
 	switch {
 	case pcHash == cardHash:
 		res.Skipped = append(res.Skipped, rel)
+	case hasRec && cardHash == last.SHA256:
+		// Nothing new on the MPC; the PC copy is newer work.
+		res.Skipped = append(res.Skipped, rel)
+		return
 	case hasRec && pcHash == last.SHA256:
-		if _, err := copyFile(cardPath, pcPath); err != nil {
+		side, err := replaceIfUnchanged(cardPath, pcPath, pcHash)
+		if err != nil {
 			fail(err)
 			return
 		}
-		res.Overwritten = append(res.Overwritten, pcPath)
+		if side != "" {
+			res.FromMPC[rel] = side // the PC file changed during the copy
+		} else {
+			res.Overwritten = append(res.Overwritten, pcPath)
+		}
 	default:
 		side := fromMPCName(pcPath)
 		if _, err := copyFile(cardPath, side); err != nil {
@@ -176,6 +185,47 @@ func putCardRecord(rec Records, rel, cardPath, hash string, fail func(error)) {
 	if err := rec.Put(rel, Record{Size: info.Size(), ModTime: info.ModTime().UnixNano(), SHA256: hash}); err != nil {
 		fail(err)
 	}
+}
+
+// sameStat reports whether a card file's size and mod time equal the
+// record, which lets a large sample skip the slow hash over USB. Only WAV
+// files use it: programs and sequences have fixed or stable sizes, and the
+// MPC may save them with an unchanged date, so they are always hashed (they
+// are small).
+func sameStat(rel string, last Record, info os.FileInfo) bool {
+	if !strings.EqualFold(path.Ext(rel), ".wav") {
+		return false
+	}
+	return last.Size == info.Size() && last.ModTime == info.ModTime().UnixNano()
+}
+
+// replaceIfUnchanged copies src over dst only if dst still has wantHash
+// once the copy is ready (the editor may save dst meanwhile). Otherwise it
+// puts the copy beside dst as "(from MPC)" and returns that path.
+func replaceIfUnchanged(src, dst, wantHash string) (string, error) {
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".cardsync-*")
+	if err != nil {
+		return "", err
+	}
+	tmpName := tmp.Name()
+	_ = tmp.Close()
+	if _, err := copyFile(src, tmpName); err != nil {
+		_ = os.Remove(tmpName)
+		return "", err
+	}
+	if beforeReplace != nil {
+		beforeReplace(dst)
+	}
+	target, side := dst, ""
+	if h, err := hashFile(dst); err != nil || h != wantHash {
+		side = fromMPCName(dst)
+		target = side
+	}
+	if err := os.Rename(tmpName, target); err != nil {
+		_ = os.Remove(tmpName)
+		return "", err
+	}
+	return side, nil
 }
 
 // fromMPCName returns "dir/name (from MPC).ext", or "(from MPC N)" with the
@@ -238,7 +288,19 @@ func PlanSend(cardRoot string, items []Item, rec Records) (SendPlan, error) {
 			return SendPlan{}, err
 		}
 		last, hasRec := rec.Get(it.CardRel)
-		if hasRec && last.Size == cardInfo.Size() && last.ModTime == cardInfo.ModTime().UnixNano() {
+		untouched := hasRec && sameStat(it.CardRel, last, cardInfo)
+		if !untouched {
+			cardHash, err := hashFile(cardPath)
+			if err != nil {
+				return SendPlan{}, err
+			}
+			if cardHash == pcHash {
+				p.Skip = append(p.Skip, it)
+				continue
+			}
+			untouched = hasRec && cardHash == last.SHA256
+		}
+		if untouched {
 			// Card file untouched on the MPC since the last sync.
 			if pcHash == last.SHA256 {
 				p.Skip = append(p.Skip, it)
@@ -246,14 +308,6 @@ func PlanSend(cardRoot string, items []Item, rec Records) (SendPlan, error) {
 				p.Replace = append(p.Replace, it)
 				p.Bytes += pcInfo.Size()
 			}
-			continue
-		}
-		cardHash, err := hashFile(cardPath)
-		if err != nil {
-			return SendPlan{}, err
-		}
-		if cardHash == pcHash {
-			p.Skip = append(p.Skip, it)
 			continue
 		}
 		p.Conflicts = append(p.Conflicts, it)
@@ -358,3 +412,7 @@ func within(target, base string) bool {
 	rel, err := filepath.Rel(filepath.Clean(base), filepath.Clean(target))
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
+
+// beforeReplace, when set (tests only), runs after Get has copied the card
+// file to a temporary file and before it replaces the PC file.
+var beforeReplace func(dst string)

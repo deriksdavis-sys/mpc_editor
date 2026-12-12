@@ -426,3 +426,44 @@ func TestCardFolderModeFinishesWithoutButtons(t *testing.T) {
 		t.Errorf("pressed %d buttons in folder mode", n)
 	}
 }
+
+// While a Get or Send runs, nothing else may press MPC buttons or play to
+// the MPC: on channel 16 a note is a button press.
+func TestMIDIRefusedDuringCardJob(t *testing.T) {
+	srv, f, card := cardTestServer(t)
+	sendFixture(t, srv, card)
+	doMIDI(t, srv, "POST", "/api/mpc/send", url.Values{})
+	waitJob(t, srv) // stops at the question: the job is still active
+	before := len(f.messages())
+
+	if code, body := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"MAIN"}}); code != 409 ||
+		body["error"] != msgCardJobActive {
+		t.Errorf("buttons: code %d body %v", code, body)
+	}
+	seqPath := makeSequence(t, srv.session.WorkspacePath, "SEQUENCES/Beat.SEQ", "KIT")
+	if code, body := doMIDI(t, srv, "POST", "/api/midi/play", url.Values{"path": {seqPath}}); code != 409 ||
+		body["error"] != msgCardJobActive {
+		t.Errorf("play: code %d body %v", code, body)
+	}
+	if len(f.messages()) != before {
+		t.Error("MIDI was sent during the card job")
+	}
+	doMIDI(t, srv, "POST", "/api/mpc/answer", url.Values{"replace": {"no"}})
+	waitJob(t, srv)
+	if code, _ := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"MAIN"}}); code != 200 {
+		t.Errorf("buttons after the job = %d, want 200", code)
+	}
+}
+
+// The job says who started it, so Claude's tools never answer the page's question.
+func TestCardJobRecordsWhoStartedIt(t *testing.T) {
+	srv, _, _ := cardTestServer(t)
+	doMIDI(t, srv, "POST", "/api/mpc/get", url.Values{"by": {"claude"}})
+	if body := waitJob(t, srv); body["by"] != "claude" {
+		t.Errorf("by = %v, want claude", body["by"])
+	}
+	doMIDI(t, srv, "POST", "/api/mpc/get", url.Values{})
+	if body := waitJob(t, srv); body["by"] != "page" {
+		t.Errorf("by = %v, want page", body["by"])
+	}
+}

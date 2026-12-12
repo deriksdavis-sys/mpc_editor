@@ -111,7 +111,8 @@ var CardSync = (function () {
                     list.appendChild(li);
                 });
                 el('card-conflicts').hidden = false;
-                el('card-replace-btn').focus();
+                // The safe answer gets the focus: Enter alone must not replace MPC work.
+                el('card-cancel-btn').focus();
             }
             timer = setTimeout(poll, POLL_MS);
             return;

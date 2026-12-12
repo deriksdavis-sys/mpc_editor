@@ -325,6 +325,10 @@ func (s *Server) handleMIDIPlay(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusBadRequest, "path is required")
 		return
 	}
+	if s.cardJobActive() {
+		jsonError(w, http.StatusConflict, msgCardJobActive)
+		return
+	}
 	if err := s.validateWithinWorkspace(path); err != nil {
 		jsonError(w, http.StatusForbidden, "path is outside the workspace")
 		return
@@ -388,6 +392,10 @@ func (s *Server) handleMIDIButtons(w http.ResponseWriter, r *http.Request) {
 	presses, err := buttons.Parse(r.FormValue("keys"), r.FormValue("from_main") != "false")
 	if err != nil {
 		jsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if s.cardJobActive() {
+		jsonError(w, http.StatusConflict, msgCardJobActive)
 		return
 	}
 	s.midiMu.Lock()

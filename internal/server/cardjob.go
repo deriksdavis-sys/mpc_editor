@@ -23,6 +23,7 @@ const (
 	msgNoCard        = "The card did not appear. Press MAIN on the MPC and try again."
 	msgStopPlaying   = "Stop the sequence that the editor is playing to the MPC first."
 	msgJobRunning    = "A Get or Send is already running."
+	msgCardJobActive = "A Get or Send is running. Wait until it says Done."
 	msgNothingSent   = "Nothing was sent."
 	answerTimeout    = 10 * time.Minute
 	ejectTries       = 3
@@ -33,6 +34,7 @@ const (
 type cardJob struct {
 	mu        sync.Mutex
 	kind      string // "get" or "send"
+	by        string // "page" or "claude": who started it (the MCP tools answer only their own questions)
 	state     string // "running", "needs_answer", "done", "failed"
 	steps     []string
 	conflicts []string
@@ -53,6 +55,20 @@ func (j *cardJob) note(line string) {
 	j.summary = append(j.summary, line)
 }
 
+func (j *cardJob) active() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.state == "running" || j.state == "needs_answer"
+}
+
+// cardJobActive reports whether a Get or Send is running. While it runs,
+// nothing else may send MIDI to the MPC: on channel 16 a note is a button.
+func (s *Server) cardJobActive() bool {
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
+	return s.cardJob != nil && s.cardJob.active()
+}
+
 func (j *cardJob) setState(state string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -65,6 +81,7 @@ func (j *cardJob) snapshot() map[string]any {
 	defer j.mu.Unlock()
 	return map[string]any{
 		"kind":      j.kind,
+		"by":        j.by,
 		"state":     j.state,
 		"steps":     append([]string{}, j.steps...),
 		"conflicts": append([]string{}, j.conflicts...),
@@ -102,15 +119,16 @@ func (s *Server) initCardSync() {
 
 // startCardJob starts a job unless one is running. work runs with the card
 // mounted at root and returns an error to report.
-func (s *Server) startCardJob(kind string, work func(j *cardJob, root string) error) (*cardJob, error) {
+func (s *Server) startCardJob(kind, by string, work func(j *cardJob, root string) error) (*cardJob, error) {
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
-	if s.cardJob != nil {
-		if st := s.cardJob.snapshot()["state"]; st == "running" || st == "needs_answer" {
-			return nil, errors.New(msgJobRunning)
-		}
+	if s.cardJob != nil && s.cardJob.active() {
+		return nil, errors.New(msgJobRunning)
 	}
-	j := &cardJob{kind: kind, state: "running", answer: make(chan bool, 1)}
+	if by != "claude" {
+		by = "page"
+	}
+	j := &cardJob{kind: kind, by: by, state: "running", answer: make(chan bool, 1)}
 	s.cardJob = j
 	go s.runCardJob(j, work)
 	return j, nil

@@ -32,7 +32,7 @@ func (s *Server) handleMPCGet(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || s.cardBusy(w) {
 		return
 	}
-	if _, err := s.startCardJob("get", s.getWork); err != nil {
+	if _, err := s.startCardJob("get", r.FormValue("by"), s.getWork); err != nil {
 		jsonError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -70,7 +70,7 @@ func (s *Server) handleMPCSend(w http.ResponseWriter, r *http.Request) {
 	if seqPath != "" {
 		hint = "On the MPC: LOAD the sequence to use it."
 	}
-	if _, err := s.startCardJob("send", s.sendWork(set, hint)); err != nil {
+	if _, err := s.startCardJob("send", r.FormValue("by"), s.sendWork(set, hint)); err != nil {
 		jsonError(w, http.StatusConflict, err.Error())
 		return
 	}

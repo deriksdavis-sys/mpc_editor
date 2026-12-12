@@ -81,7 +81,9 @@ test('Send conflict lists the files; Cancel leaves the card unchanged', async ({
   await expect(page.locator('#card-conflicts')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#card-conflicts')).toContainText('Replace these on the card?');
   await expect(page.locator('#card-conflict-list li')).toHaveText(['test.pgm']);
-  await page.locator('#card-cancel-btn').click();
+  // The safe answer has the focus: one Enter press must not replace MPC work.
+  await expect(page.locator('#card-cancel-btn')).toBeFocused();
+  await page.keyboard.press('Enter');
 
   await panelDone(page);
   await expect(page.locator('#card-summary')).toContainText('Nothing was sent.');

@@ -427,3 +427,64 @@ func TestSQLRecordsReadErrorMeansNoRecord(t *testing.T) {
 		t.Error("Put on a closed database should fail")
 	}
 }
+
+// An MPC without a clock may save an edited program with the same size and
+// date. Size and date alone must not count a program as unchanged.
+func TestGetSeesSameSizeSameDateProgramEdit(t *testing.T) {
+	card, pc := t.TempDir(), t.TempDir()
+	rec := memRecords{"Kit/Kit.pgm": synced("AAAA", t0)}
+	write(t, pc, "Kit/Kit.pgm", "AAAA", t0)
+	write(t, card, "Kit/Kit.pgm", "BBBB", t0) // edited on the MPC: same size, same date
+
+	res := Get(card, pc, rec)
+
+	if got := read(t, filepath.Join(pc, "Kit", "Kit.pgm")); got != "BBBB" {
+		t.Fatalf("PC file = %q, want the MPC's edit", got)
+	}
+	if len(res.Overwritten) != 1 {
+		t.Errorf("Overwritten = %v", res.Overwritten)
+	}
+}
+
+func TestPlanSendSameSizeSameDateProgramEditIsConflict(t *testing.T) {
+	card, pc := t.TempDir(), t.TempDir()
+	rec := memRecords{"Kit/Kit.pgm": synced("AAAA", t0)}
+	write(t, card, "Kit/Kit.pgm", "BBBB", t0) // edited on the MPC: same size, same date
+	pcPath := write(t, pc, "Kit/Kit.pgm", "CCCC", t0)
+
+	p, err := PlanSend(card, []Item{{PCPath: pcPath, CardRel: "Kit/Kit.pgm"}}, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Conflicts) != 1 || len(p.Replace) != 0 {
+		t.Errorf("plan = %+v, want one conflict", p)
+	}
+}
+
+// A PC edit made while Get copies (the editor auto-saves) must not be
+// overwritten: the MPC's version goes beside it instead.
+func TestGetKeepsPCEditMadeDuringCopy(t *testing.T) {
+	card, pc := t.TempDir(), t.TempDir()
+	rec := memRecords{"x.seq": synced("old", t0)}
+	pcPath := write(t, pc, "x.seq", "old", t0)
+	write(t, card, "x.seq", "new on MPC", t0.Add(time.Hour))
+	beforeReplace = func(dst string) {
+		if err := os.WriteFile(dst, []byte("edited on the PC meanwhile"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() { beforeReplace = nil }()
+
+	res := Get(card, pc, rec)
+
+	if got := read(t, pcPath); got != "edited on the PC meanwhile" {
+		t.Fatalf("PC edit lost: file = %q", got)
+	}
+	side := filepath.Join(pc, "x (from MPC).seq")
+	if got := read(t, side); got != "new on MPC" {
+		t.Errorf("side file = %q", got)
+	}
+	if len(res.Overwritten) != 0 || res.FromMPC["x.seq"] != side {
+		t.Errorf("Overwritten = %v, FromMPC = %v", res.Overwritten, res.FromMPC)
+	}
+}

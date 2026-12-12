@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +14,8 @@ import (
 const cardJobLimit = 120 * time.Second
 
 type cardJobState struct {
+	Kind      string   `json:"kind"` // "get" or "send"
+	By        string   `json:"by"`   // "page" or "claude"
 	State     string   `json:"state"`
 	Steps     []string `json:"steps"`
 	Conflicts []string `json:"conflicts"`
@@ -22,7 +25,7 @@ type cardJobState struct {
 
 // GetFromMPC runs Get from MPC in the editor and waits for it to finish.
 func (t *Tools) GetFromMPC() (string, error) {
-	if err := t.startCardJob("/api/mpc/get", url.Values{}); err != nil {
+	if err := t.startCardJob("get", url.Values{}); err != nil {
 		return "", err
 	}
 	return t.finishCardJob(false)
@@ -39,20 +42,35 @@ func (t *Tools) SendToMPC(sequence string, replace bool, picks map[string]string
 	for name, path := range picks {
 		form.Set("pick."+name, path)
 	}
-	if err := t.startCardJob("/api/mpc/send", form); err != nil {
+	if err := t.startCardJob("send", form); err != nil {
 		return "", err
 	}
 	return t.finishCardJob(replace)
 }
 
-// startCardJob starts a job. A job already running is joined, not an error:
-// Claude may call again after a time-out.
-func (t *Tools) startCardJob(path string, form url.Values) error {
-	err := t.editor(http.MethodPost, path, form, nil)
-	if err != nil && err.Error() == "A Get or Send is already running." {
-		return nil
+var jobNames = map[string]string{"get": "Get from MPC", "send": "Send to MPC"}
+
+// startCardJob starts a job of kind "get" or "send". A job of the same kind
+// that Claude started is joined, not an error: Claude may call again after
+// a time-out. Any other running job is an error, so the tool never answers
+// a question the user sees on the page.
+func (t *Tools) startCardJob(kind string, form url.Values) error {
+	form.Set("by", "claude")
+	err := t.editor(http.MethodPost, "/api/mpc/"+kind, form, nil)
+	if err == nil || err.Error() != "A Get or Send is already running." {
+		return err
 	}
-	return err
+	var j cardJobState
+	if err := t.editor(http.MethodGet, "/api/mpc/job", nil, &j); err != nil {
+		return err
+	}
+	switch {
+	case j.By != "claude":
+		return fmt.Errorf("A %s started on the editor page is running. Wait until the page says Done, then try again.", jobNames[j.Kind])
+	case j.Kind != kind:
+		return fmt.Errorf("A %s is running. Wait for it to finish, then try again.", jobNames[j.Kind])
+	}
+	return nil
 }
 
 // finishCardJob polls the job until it ends and returns its steps and summary.
@@ -62,6 +80,7 @@ func (t *Tools) finishCardJob(replace bool) (string, error) {
 		poll = 500 * time.Millisecond
 	}
 	var conflicts []string
+	answered := false
 	deadline := time.Now().Add(cardJobLimit)
 	for time.Now().Before(deadline) {
 		var j cardJobState
@@ -70,6 +89,10 @@ func (t *Tools) finishCardJob(replace bool) (string, error) {
 		}
 		switch j.State {
 		case "needs_answer":
+			if answered {
+				break
+			}
+			answered = true
 			conflicts = j.Conflicts
 			answer := "no"
 			if replace {
