@@ -103,7 +103,7 @@ body {
 /* Main Layout - Two-column browser + detail */
 .browser-layout {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: var(--pane-width, 260px) 1fr;
     gap: 0;
     height: calc(100vh - 110px);
     overflow: hidden;
@@ -115,6 +115,7 @@ body {
 }
 
 .browser-panel {
+    position: relative;
     background: #151515;
     border-right: 1px solid #333;
     display: flex;
@@ -4100,3 +4101,21 @@ tr.pad-row:not(.has-events) .step-cell {
 .seq-detail-var-row {
     color: #d9a441;
 }
+
+/* Resize line between the file pane and the right side (WorkspacePanel).
+   The grab area is wider than the visible border, so it is easy to hit. */
+.panel-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: col-resize;
+    z-index: 5;
+}
+.panel-resizer:hover,
+.panel-resizer.dragging {
+    background: rgba(74, 158, 255, 0.6);
+}
+.browser-layout.panel-collapsed .panel-resizer { display: none; }
+.browser-layout.resizing { transition: none; user-select: none; cursor: col-resize; }
