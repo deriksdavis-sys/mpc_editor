@@ -4190,3 +4190,8 @@ body.pane-resizing .browser-layout { transition: none; }
 .card-summary { white-space: pre-line; font-weight: bold; }
 .card-error { color: #ff8080; font-weight: bold; }
 .card-error:empty, .card-summary:empty { display: none; }
+
+/* Keyboard focus (keys.js): the highlighted file, pad, bank button or tab. */
+#file-nav .browser-entry:focus { outline: 2px solid #4a9eff; outline-offset: -2px; }
+.pad-btn:focus-visible, .bank-tab:focus-visible, .wav-bank-btn:focus-visible,
+.detail-tab:focus-visible { outline: 2px solid #4a9eff; outline-offset: 2px; }

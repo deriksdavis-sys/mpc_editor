@@ -90,6 +90,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `wav_detail_player.js` | WAV detail panel transport controls |
 | `wav_waveform.js` | WAV detail panel waveform canvas |
 | `waveform.js` | Slicer waveform canvas |
+| `keys.js` | `Keys` — arrow keys: file list (one Tab stop; Up/Down/Home/End, Enter opens, Right/Left go into/up a folder, Space plays a WAV; no sound on move), pad grid (select by position, no sound), Bank buttons and detail tabs (Left/Right); loaded last |
 | `lowvision.js` | `LowVision` — playhead position readout (Bar · Beat · Step) and current `--ui-scale` for low-vision mode |
 
 `layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `panes.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js` and `card_sync.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).

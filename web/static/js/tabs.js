@@ -230,7 +230,7 @@ const TabManager = (function() {
         for (var i = 0; i < _tabs.length; i++) {
             var t = _tabs[i];
             var activeClass = t.id === _activeTabId ? ' active' : '';
-            html += '<div class="detail-tab' + activeClass + '" data-tab-id="' + t.id + '" onclick="TabManager.activate(' + t.id + ')">' +
+            html += '<div class="detail-tab' + activeClass + '" tabindex="0" data-tab-id="' + t.id + '" onclick="TabManager.activate(' + t.id + ')">' +
                 '<span class="detail-tab-type">[' + t.ext + ']</span>' +
                 '<span class="detail-tab-name">' + escapeHtml(t.label) + '</span>' +
                 '<button class="detail-tab-close" onclick="TabManager.close(' + t.id + ', event)" title="Close">&times;</button>' +

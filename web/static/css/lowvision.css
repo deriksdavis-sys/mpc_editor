@@ -307,3 +307,11 @@ body.lv .wav-pads .wav-pads-status { color: #ffd400; }
 /* Card panel: text scales with --ui-scale; the panel keeps to the window. */
 body.lv .card-panel { top: 1rem; width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); }
 body.lv .card-panel button { font-size: inherit; }
+
+/* Keyboard focus (keys.js): thick yellow frame. */
+body.lv #file-nav .browser-entry:focus,
+body.lv .pad-btn:focus-visible, body.lv .bank-tab:focus-visible,
+body.lv .wav-bank-btn:focus-visible, body.lv .detail-tab:focus-visible {
+    outline: calc(3px * var(--ui-scale, 1)) solid #ffd400;
+    outline-offset: calc(-3px * var(--ui-scale, 1));
+}

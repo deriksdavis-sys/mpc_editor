@@ -20,7 +20,8 @@ export async function setupWorkspace(): Promise<string> {
 
 /** Remove the temp workspace directory. */
 export async function cleanupWorkspace(dir: string): Promise<void> {
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows may still hold a file open for a moment (the editor reading a WAV).
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
 /** Set the workspace path via the server API. */
