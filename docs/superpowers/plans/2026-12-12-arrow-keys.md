@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Pad grid: rest delay before the pad is clicked: 300 ms (`Keys.REST_MS`).
+- Pad grid: arrows select a pad without playing it.
 - Never act when the event target is INPUT, SELECT or TEXTAREA.
 - Sample pane: Enter opens, Space plays a WAV; no sound on highlight moves.
 
@@ -37,5 +37,5 @@
 
 **Files:** `keys.js`, `web/static/js/tabs.js` (tab elements get `tabindex="0"`), test `keys.spec.ts`.
 
-- [ ] Tests: `ArrowRight on a pad focuses the pad to its right and selects it after rest`; `ArrowUp moves to the pad above`; `ArrowRight on a tab opens the next tab`; `ArrowRight on Bank A chooses Bank B`.
+- [ ] Tests: `ArrowRight on a pad focuses and selects the pad to its right, no sound`; `ArrowUp moves to the pad above`; `ArrowRight on a tab opens the next tab`; `ArrowRight on Bank A chooses Bank B`.
 - [ ] Run → FAIL. Implement. Full e2e suite → PASS. Commit.

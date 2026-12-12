@@ -26,8 +26,8 @@ keys wherever they help.
 ## Elsewhere
 
 - **Pad grid** (Program and WAV screens): arrows move the focus to the pad
-  that is visually above/below/left/right. After 0.3 s rest, the pad is
-  clicked (selects it and plays it, as a mouse click does).
+  that is visually above/below/left/right and select it (its settings show
+  on the Program screen). No sound: Space plays the selected pad, as before.
 - **Tabs on the right side:** focusable; Left / Right move to the
   neighbouring tab and open it.
 - **Bank A–D buttons** (Program screen and WAV pad layout): Left / Right move
