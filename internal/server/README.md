@@ -68,6 +68,7 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `POST /api/midi/select` | Save and open the MIDI input/output (`in`, `out`, `channel`); `""` closes a port |
 | `GET /api/midi/recent?n=5` | Last pad hits from the MPC, newest first, with pad and sample from the current view's program |
 | `POST /api/midi/play` / `POST /api/midi/stop` / `GET /api/midi/status` | Play a workspace sequence on the MPC over MIDI (409 when no output is chosen), stop it, and report `playing`/`pos` |
+| `POST /api/midi/buttons` | Press MPC buttons through the JJOS note-to-button map on channel 16 (form `keys`, e.g. `MAIN, F3, CURSOR DOWN x2`; `from_main=false` skips the leading MAIN). 400 for a bad key list (nothing is sent), 409 with no output. See `internal/buttons` |
 | `POST /sequence/update` | Update BPM/bars; re-renders grid partial |
 | `GET /browse` | Workspace file tree (HTMX partial) |
 | `GET /browse/search` | Catalog search: `q` text, repeatable `chips` (subcategory filters), `favorites=1` |

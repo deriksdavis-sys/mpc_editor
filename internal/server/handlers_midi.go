@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/maxgarvey/mpc_editor/internal/buttons"
 	"github.com/maxgarvey/mpc_editor/internal/db"
 	"github.com/maxgarvey/mpc_editor/internal/midilink"
 	"github.com/maxgarvey/mpc_editor/internal/midiport"
@@ -39,6 +40,11 @@ type midiState struct {
 	midiIn  midiport.In
 	midiOut midiport.Out
 	player  *midilink.Player
+
+	// buttonHold is how long a button note is held; buttonGap is the pause
+	// after each press, so the MPC can redraw. Tests set both to 0.
+	buttonHold time.Duration
+	buttonGap  time.Duration
 
 	view currentView
 }
@@ -73,6 +79,8 @@ func (s *Server) initMIDI() {
 	s.listOut = midiport.Outputs
 	s.recent = midilink.NewRecent(recentCapacity)
 	s.view.Track = -1
+	s.buttonHold = 80 * time.Millisecond
+	s.buttonGap = 120 * time.Millisecond
 
 	ctx := context.Background()
 	if name, ok, _ := db.GetSetting(ctx, s.sqlDB, db.KeyMIDIIn); ok && name != "" {
@@ -363,4 +371,41 @@ func (s *Server) handleMIDIStatus(w http.ResponseWriter, r *http.Request) {
 		st = player.Status()
 	}
 	writeJSON(w, http.StatusOK, statusJSON(st))
+}
+
+// handleMIDIButtons serves POST /api/midi/buttons (form keys, from_main):
+// presses MPC buttons through the JJOS note-to-button map on channel 16.
+// from_main "false" skips the leading MAIN. 400 for a bad key list (nothing
+// is sent), 409 with no output port. Reply: {"pressed": [names]}.
+func (s *Server) handleMIDIButtons(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	presses, err := buttons.Parse(r.FormValue("keys"), r.FormValue("from_main") != "false")
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.midiMu.Lock()
+	out := s.midiOut
+	s.midiMu.Unlock()
+	if out == nil {
+		jsonError(w, http.StatusConflict, msgNoOutput)
+		return
+	}
+	names := make([]string, 0, len(presses))
+	for _, p := range presses {
+		if err := out.Send(p.On()); err != nil {
+			jsonError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		time.Sleep(s.buttonHold)
+		if err := out.Send(p.Off()); err != nil {
+			jsonError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		names = append(names, p.Name)
+		time.Sleep(s.buttonGap)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pressed": names})
 }

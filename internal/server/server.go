@@ -267,6 +267,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/midi/play", s.handleMIDIPlay)
 	s.mux.HandleFunc("/api/midi/stop", s.handleMIDIStop)
 	s.mux.HandleFunc("/api/midi/status", s.handleMIDIStatus)
+	s.mux.HandleFunc("/api/midi/buttons", s.handleMIDIButtons)
 	s.mux.HandleFunc("/api/programs", s.handleAPIPrograms)
 	s.mux.HandleFunc("/api/program-pads", s.handleAPIProgramPads)
 	s.mux.HandleFunc("/api/assign-to-program", s.handleAPIAssignToProgram)

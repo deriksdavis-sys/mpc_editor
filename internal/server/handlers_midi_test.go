@@ -243,9 +243,80 @@ func TestMIDIMethodNotAllowed(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{"POST", "/api/midi/devices"}, {"GET", "/api/midi/select"}, {"POST", "/api/midi/recent"},
 		{"GET", "/api/midi/play"}, {"GET", "/api/midi/stop"}, {"POST", "/api/midi/status"},
+		{"GET", "/api/midi/buttons"},
 	} {
 		if code, _ := doMIDI(t, srv, c.method, c.path, nil); code != http.StatusMethodNotAllowed {
 			t.Errorf("%s %s = %d, want 405", c.method, c.path, code)
 		}
+	}
+}
+
+// buttonTestServer is a MIDI test server with an open output and no button
+// timing pauses.
+func buttonTestServer(t *testing.T) (*Server, *fakeMIDI) {
+	t.Helper()
+	srv, f := midiTestServer(t)
+	srv.buttonHold, srv.buttonGap = 0, 0
+	selectPorts(t, srv, "", "Fake Out")
+	return srv, f
+}
+
+func TestMIDIButtonsSends(t *testing.T) {
+	srv, f := buttonTestServer(t)
+	code, body := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"STOP"}})
+	if code != 200 {
+		t.Fatalf("status %d, body %v", code, body)
+	}
+	want := [][]byte{{0x9F, 77, 100}, {0x8F, 77, 0}, {0x9F, 3, 100}, {0x8F, 3, 0}}
+	got := f.messages()
+	if len(got) != len(want) {
+		t.Fatalf("sent %v, want %v", got, want)
+	}
+	for i := range want {
+		if string(got[i]) != string(want[i]) {
+			t.Fatalf("message %d = % X, want % X", i, got[i], want[i])
+		}
+	}
+	pressed, _ := body["pressed"].([]any)
+	if len(pressed) != 2 || pressed[0] != "MAIN" || pressed[1] != "STOP" {
+		t.Fatalf("pressed = %v", body["pressed"])
+	}
+}
+
+func TestMIDIButtonsFromMainOff(t *testing.T) {
+	srv, f := buttonTestServer(t)
+	code, _ := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"F3"}, "from_main": {"false"}})
+	if code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	if got := f.messages(); len(got) != 2 || got[0][1] != 95 {
+		t.Fatalf("sent %v, want F3 (note 95) only", got)
+	}
+}
+
+func TestMIDIButtonsBadKeySendsNothing(t *testing.T) {
+	srv, f := buttonTestServer(t)
+	for _, keys := range []string{"MAIN, CURSOR DWN", ""} {
+		code, body := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {keys}})
+		if code != http.StatusBadRequest {
+			t.Fatalf("%q: status %d, want 400", keys, code)
+		}
+		if e, _ := body["error"].(string); e == "" {
+			t.Fatalf("%q: no error message", keys)
+		}
+	}
+	if got := f.messages(); len(got) != 0 {
+		t.Fatalf("sent %v, want nothing", got)
+	}
+}
+
+func TestMIDIButtonsNeedsOutput(t *testing.T) {
+	srv, f := midiTestServer(t)
+	code, body := doMIDI(t, srv, "POST", "/api/midi/buttons", url.Values{"keys": {"STOP"}})
+	if code != http.StatusConflict || body["error"] != msgNoOutput {
+		t.Fatalf("status %d, body %v", code, body)
+	}
+	if len(f.messages()) != 0 {
+		t.Fatal("sent with no output")
 	}
 }
