@@ -32,6 +32,13 @@ onto a pad from the file pane (or from this screen).
 3. Assign to another program file directly on disk (the existing Pad Picker
    path) — conflicts with the user's choice of "the open program".
 
+## Correction found while building
+The editor already **saves the program to disk after every pad assignment**
+when a program file is open (`handleAssign`, `handleAssignPath`). So a drop
+never leaves unsaved changes, and the "Unsaved changes: [Save]" line and the
+"ask before Change" step were dropped. Instead a status line reports each
+drop, e.g. "Saved: myLoop on pad A5 in test.pgm". The user is told.
+
 ## Builder's calls
 - `[Change]`/choose uses `/api/programs` + `POST /program/open`. Changing
   while there are unsaved drops asks first, because opening discards them.

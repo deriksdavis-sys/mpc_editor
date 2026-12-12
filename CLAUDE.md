@@ -79,6 +79,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `file_browser.js` | Context menu, inline rename, Delete modal, Move modal |
 | `new_modal.js` | New Program / New Sequence / Import Files modal |
 | `pad_assignment.js` | WAV-to-pad assignment, Drag-to-Pad modal, pad grid/params refresh, Sample Picker, Pad Picker |
+| `wav_pads.js` | `WavPads` — pad layout on the WAV screen: bank buttons, program chooser, "Saved" status after a drop |
 | `device_transfer.js` | MPC USB file transfer modal |
 | `audio.js` | `AudioPlayer` — Web Audio API playback, cache, pad invalidation |
 | `tabs.js` | `TabManager` — tab open/close/highlight, fetch-based tab activation |

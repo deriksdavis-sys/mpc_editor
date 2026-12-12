@@ -108,6 +108,7 @@
             AudioPlayer.clearCache();
             AudioPlayer.invalidatePad(padIndex);
             refreshPadGridAndParams(padIndex);
+            if (window.WavPads) WavPads.saved(wavPath, padIndex);
         }).catch(function(err) {
             console.warn('[assign] Assign to pad failed:', err);
         });

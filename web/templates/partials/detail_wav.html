@@ -37,9 +37,7 @@
         <div id="wav-pad-grid">
             {{template "pad_grid.html" .PadGrid}}
         </div>
-        <div id="wav-pads-unsaved" class="wav-pads-unsaved" hidden>
-            Unsaved changes. <button type="button" class="btn-sm btn-set" onclick="openSaveConfirm()">Save</button>
-        </div>
+        <div id="wav-pads-status" class="wav-pads-status" role="status"></div>
         <div id="wav-pads-picker" class="wav-pads-picker" hidden></div>
         {{else}}
         <div id="wav-pads-choose" class="wav-pads-choose">

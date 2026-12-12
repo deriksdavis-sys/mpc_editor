@@ -184,6 +184,8 @@ function initDetailContent(el) {
         var relPath = wavPanel.getAttribute('data-rel-path');
         var audioUrl = '/audio/file?path=' + encodeURIComponent(relPath);
         if (typeof WavWaveform !== 'undefined') WavWaveform.load(relPath);
+        // No program open: fill the "choose a program" list below the wave display.
+        if (typeof WavPads !== 'undefined' && el.querySelector('#wav-pads-choose')) WavPads.showChooser();
         if (typeof WavDetailPlayer !== 'undefined') WavDetailPlayer.init(audioUrl, relPath);
     }
     var waveformCanvas = el.querySelector('#waveform-canvas');

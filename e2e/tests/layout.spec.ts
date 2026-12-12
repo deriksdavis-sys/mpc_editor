@@ -73,9 +73,11 @@ test.describe('Layout', () => {
     await wavEntry.click();
     await htmxDone;
 
-    // Detail should now show WAV info, not pad grid
+    // Detail should now show WAV info, not the program screen's pad section.
+    // (The WAV screen has its own pad layout below the wave display.)
     await expect(page.locator('#detail-panel')).toContainText('[WAV]');
-    await expect(page.locator('#detail-panel .pad-btn')).toHaveCount(0);
+    await expect(page.locator('#detail-panel .pad-section')).toHaveCount(0);
+    await expect(page.locator('#detail-panel #wav-pads')).toHaveCount(1);
   });
 
   test('selected file gets active class in browser', async ({ page }) => {

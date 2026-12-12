@@ -288,3 +288,7 @@ body.lv .browser-layout.panel-collapsed {
 }
 body.lv .browser-panel { overflow: visible; }
 body.lv #file-nav { flex: none; overflow: visible; }
+
+/* Pad layout on the sample screen: the active bank in the accent colour. */
+body.lv .wav-pads .wav-bank-btn.active { background: #ffd400; color: #000; border-color: #ffd400; }
+body.lv .wav-pads .wav-pads-status { color: #ffd400; }

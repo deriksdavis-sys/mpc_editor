@@ -4119,3 +4119,12 @@ tr.pad-row:not(.has-events) .step-cell {
 }
 .browser-layout.panel-collapsed .panel-resizer { display: none; }
 .browser-layout.resizing { transition: none; user-select: none; cursor: col-resize; }
+
+/* Pad layout on the sample (WAV) screen, below the wave display. */
+.wav-pads .wav-pads-program,
+.wav-pads .wav-pads-banks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.wav-pads .wav-bank-btn.active { background: #4a9eff; color: #000; border-color: #4a9eff; }
+.wav-pads .wav-pads-program-name { font-weight: bold; overflow-wrap: anywhere; }
+.wav-pads .wav-pads-status { margin-top: 8px; min-height: 1.2em; color: #7fdc7f; }
+.wav-pads .wav-pads-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.wav-pads .wav-pads-picker[hidden] { display: none; }
