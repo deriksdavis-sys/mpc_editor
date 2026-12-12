@@ -345,3 +345,67 @@ func TestRenderDetailPGM_WithWorkspaceFile(t *testing.T) {
 		t.Error("missing detail-pgm class in response")
 	}
 }
+
+// wavDetailServer puts chh.wav in the workspace and returns the server and
+// the WAV's path.
+func wavDetailServer(t *testing.T) (*Server, string) {
+	t.Helper()
+	srv := testServer(t)
+	wavData, err := os.ReadFile(testdataPath("chh.wav"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wavDest := filepath.Join(srv.session.WorkspacePath, "chh.wav")
+	if err := os.WriteFile(wavDest, wavData, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return srv, wavDest
+}
+
+func getWAVDetail(t *testing.T, srv *Server, path string) string {
+	t.Helper()
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/detail?path="+url.QueryEscape(path), http.NoBody))
+	if w.Code != 200 {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	return w.Body.String()
+}
+
+func TestRenderDetailWAV_ShowsPadsForOpenProgram(t *testing.T) {
+	srv, wav := wavDetailServer(t)
+	srv.session.FilePath = filepath.Join(srv.session.WorkspacePath, "Kit", "MyKit.pgm")
+
+	body := getWAVDetail(t, srv, wav)
+	for _, want := range []string{`id="wav-pads"`, "pad-btn", "MyKit.pgm", "Bank A", "Bank B", "Bank C", "Bank D"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("WAV detail missing %q", want)
+		}
+	}
+	if strings.Count(body, `class="pad-btn`) != 16 {
+		t.Errorf("pad count = %d, want 16", strings.Count(body, `class="pad-btn`))
+	}
+	pads, canvas := strings.Index(body, `id="wav-pads"`), strings.Index(body, "wav-waveform-canvas")
+	if info := strings.Index(body, "Audio Info"); info >= 0 && pads > info {
+		t.Error("pads must come before Audio Info")
+	}
+	if canvas >= 0 && pads < canvas {
+		t.Error("pads must come after the wave display")
+	}
+	if strings.Contains(body, "wav-pads-choose") {
+		t.Error("program is open: must not ask to choose one")
+	}
+}
+
+func TestRenderDetailWAV_NoProgramAsksToChoose(t *testing.T) {
+	srv, wav := wavDetailServer(t)
+	srv.session.FilePath = ""
+
+	body := getWAVDetail(t, srv, wav)
+	if !strings.Contains(body, "wav-pads-choose") {
+		t.Error("no program file open: must ask to choose one")
+	}
+	if strings.Contains(body, `class="pad-btn`) {
+		t.Error("no program file open: must not show pads")
+	}
+}

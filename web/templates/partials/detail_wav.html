@@ -19,7 +19,37 @@
         <button class="btn-sm btn-assign" onclick="openPadPicker('{{.RelPath}}')">Assign to Pad</button>
         {{end}}
     </div>
+    {{end}}
 
+    <div class="detail-section wav-pads" id="wav-pads">
+        {{if .ProgramName}}
+        <div class="wav-pads-program">
+            <span class="detail-label">Program:</span>
+            <span id="wav-pad-program" class="wav-pads-program-name">{{.ProgramName}}</span>
+            <button type="button" class="btn-sm" onclick="WavPads.showChooser()">Change</button>
+        </div>
+        <div class="wav-pads-banks">
+            {{range .Banks}}
+            <button type="button" class="btn-sm wav-bank-btn {{if eq . $.Bank}}active{{end}}"
+                    data-bank="{{.}}" onclick="WavPads.bank({{.}})">Bank {{padBankLabel .}}</button>
+            {{end}}
+        </div>
+        <div id="wav-pad-grid">
+            {{template "pad_grid.html" .PadGrid}}
+        </div>
+        <div id="wav-pads-unsaved" class="wav-pads-unsaved" hidden>
+            Unsaved changes. <button type="button" class="btn-sm btn-set" onclick="openSaveConfirm()">Save</button>
+        </div>
+        <div id="wav-pads-picker" class="wav-pads-picker" hidden></div>
+        {{else}}
+        <div id="wav-pads-choose" class="wav-pads-choose">
+            <p>No program is open. Choose a program to put this sample on a pad:</p>
+            <div id="wav-pads-picker" class="wav-pads-picker"></div>
+        </div>
+        {{end}}
+    </div>
+
+    {{if .WavMeta}}
     <div class="detail-section">
         <h3>Audio Info</h3>
         <div class="detail-row"><span class="detail-label">Sample Rate:</span> <span>{{.WavMeta.SampleRate}} Hz</span></div>

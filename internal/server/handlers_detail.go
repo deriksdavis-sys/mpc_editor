@@ -160,6 +160,16 @@ func (s *Server) renderDetailWAV(w http.ResponseWriter, path string) {
 		"HasProgram": s.session.Program != nil,
 	}
 
+	// Pad layout below the wave display: the pads of the program open in
+	// the editor. With no program file open, the template asks to choose one.
+	if s.session.FilePath != "" {
+		bank := s.session.SelectedPad / 16
+		data["ProgramName"] = filepath.Base(s.session.FilePath)
+		data["PadGrid"] = s.padGridData(ctx, bank)
+		data["Banks"] = []int{0, 1, 2, 3}
+		data["Bank"] = bank
+	}
+
 	f, err := s.queries.GetFileByPath(ctx, relPath)
 	if err == nil {
 		data["FileID"] = f.ID
