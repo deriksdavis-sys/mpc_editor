@@ -12,13 +12,13 @@
 
 ## Global Constraints
 
-- Rest delay before sound/click: 300 ms (`Keys.REST_MS`).
+- Pad grid: rest delay before the pad is clicked: 300 ms (`Keys.REST_MS`).
 - Never act when the event target is INPUT, SELECT or TEXTAREA.
-- Space opens in the sample pane; Enter does nothing there.
+- Sample pane: Enter opens, Space plays a WAV; no sound on highlight moves.
 
 ## Review Focus
 
-1. Holding Down through 10 WAVs plays only the last one — Task 1 test.
+1. Moving the highlight over WAVs plays nothing — Task 1 test.
 2. Space in the sample pane must not also play the selected pad — Task 1 test.
 3. Search results (no breadcrumbs): Left does nothing, no error — Task 1 test.
 4. Folded groups are skipped — Task 1 test.
@@ -30,7 +30,7 @@
 
 **Files:** Create `web/static/js/keys.js`; modify `web/templates/layout.html`, `web/static/css/style.css`, `web/static/css/lowvision.css`, `CLAUDE.md`; test `e2e/tests/keys.spec.ts`.
 
-- [ ] Tests: `Down/Up/Home/End move the highlight`; `Space opens a WAV on the right`; `Space on a folder goes in and highlights the first entry`; `Left goes up and highlights the folder`; `resting on a WAV plays it, passing over does not` (count `Audio` plays via a page hook on `HTMLMediaElement.prototype.play`); `Space does not play the selected pad`; `Left in search results does nothing`; `folded group entries are skipped`; `typing in the search box is not taken`.
+- [ ] Tests: `Down/Up/Home/End move the highlight`; `Enter opens a WAV on the right`; `Space plays the WAV`; `Enter on a folder goes in and highlights the first entry`; `Left goes up and highlights the folder`; `moving over WAVs plays nothing` (count plays via a page hook on `HTMLMediaElement.prototype.play`); `Space does not play the selected pad`; `Left in search results does nothing`; `folded group entries are skipped`; `typing in the search box is not taken`.
 - [ ] Run → FAIL. Implement. Run → PASS. Commit.
 
 ### Task 2: Pad grid, tabs, bank buttons

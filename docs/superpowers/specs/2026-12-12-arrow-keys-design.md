@@ -13,14 +13,14 @@ keys wherever they help.
   low-vision mode) and scrolled into view.
 - **Up / Down:** move the highlight; entries in folded groups are skipped.
 - **Home / End:** first / last entry.
-- **Space:** opens the highlighted entry (folder: go into it; file: open it
-  on the right, like a click). Enter does nothing here (user's choice).
+- **Enter:** opens the highlighted entry (folder: go into it; file: open it
+  on the right, like a click).
+- **Space:** plays the highlighted WAV (the row's preview); Space again
+  stops it. On other entries Space does nothing.
 - **Right** on a folder: go into it. **Left:** go up one folder.
 - After going into a folder, the first entry is highlighted; after going up,
   the folder you came from is highlighted.
-- **Sound (option b):** when the highlight rests 0.3 s on a WAV, the sample
-  plays (the row's preview). Moving on stops it. Holding an arrow key plays
-  nothing until the highlight stops.
+- **No sound while the highlight moves** (user chose option a, 2026-12-12).
 - Keys typed in a text box (search, rename, tag input) are never taken.
 
 ## Elsewhere
