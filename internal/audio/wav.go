@@ -108,6 +108,10 @@ func ReadWAV(r io.ReadSeeker) (*Sample, error) {
 }
 
 func readFmtChunk(r io.Reader, size uint32, format *Format) error {
+	// A PCM fmt chunk has at least 16 bytes; a damaged file may say less.
+	if size < 16 {
+		return fmt.Errorf("fmt chunk too small: %d bytes", size)
+	}
 	data := make([]byte, size)
 	if _, err := io.ReadFull(r, data); err != nil {
 		return fmt.Errorf("read fmt chunk: %w", err)
