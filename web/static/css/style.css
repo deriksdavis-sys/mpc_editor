@@ -4215,3 +4215,10 @@ body.pane-resizing .browser-layout { transition: none; }
 .seq-sel-hint { display: inline-block; margin-left: 0.75rem; font-weight: 600; vertical-align: middle; }
 .seq-sel-hint[hidden] { display: none; }
 #seq-step-grid[data-seq-mode="insert"] .step-cell { cursor: crosshair; }
+
+/* MPC link: pad hits from the MPC (mpc_link.js) */
+.toolbar-check { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+.mpc-armed { font-weight: 600; color: #ffd400; }
+.mpc-armed[hidden] { display: none; }
+.pad-btn.armed { outline: 4px solid #ffd400; outline-offset: 1px; }
+#seq-step-grid tr.pad-row-hit > :first-child { box-shadow: inset 6px 0 0 #ffd400; }

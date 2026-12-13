@@ -69,6 +69,7 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `GET /api/midi/devices` | MIDI ports, the saved input/output and whether they are connected (`inFound`, `outFound`), the default channel |
 | `POST /api/midi/select` | Save and open the MIDI input/output (`in`, `out`, `channel`); `""` closes a port |
 | `GET /api/midi/recent?n=5` | Last pad hits from the MPC, newest first, with pad and sample from the current view's program |
+| `GET /api/midi/hits` | Server-sent events, one JSON `{note, velocity, pad, label, seqPad, seqLabel}` per pad hit (pad −1 when no pad has the note; channel 16 ignored). Runs outside the session lock. The pages use it to move the focus (`mpc_link.js`); `/api/midi/recent` is not changed by it |
 | `POST /api/midi/play` / `POST /api/midi/stop` / `GET /api/midi/status` | Play a workspace sequence on the MPC over MIDI (409 when no output is chosen), stop it, and report `playing`/`pos` |
 | `POST /api/midi/buttons` | Press MPC buttons through the JJOS note-to-button map on channel 16 (form `keys`, e.g. `MAIN, F3, CURSOR DOWN x2`; `from_main=false` skips the leading MAIN). 400 for a bad key list (nothing is sent), 409 with no output or while a Get/Send runs. See `internal/buttons` |
 | `POST /api/mpc/get` | Start **Get from MPC** (form `by=claude` from the MCP tools, else `page`): open USB mode by buttons (`STOP, LOAD, F3`), copy new/changed card files into the workspace (`internal/cardsync`), eject, press MAIN. 202; 409 while a job runs or the editor plays a sequence |

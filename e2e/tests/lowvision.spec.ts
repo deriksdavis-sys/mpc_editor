@@ -139,6 +139,9 @@ test('low-vision at 72px: program page header and pad grid fit', async ({ page }
 test('normal mode is unchanged', async ({ page }) => {
   await setWorkspace(page, workspace);
   await setLowVision(page, false, 28);
+  // No program is chosen on the page, so the rows come from the session's
+  // program; a new blank one keeps them the same whatever ran before.
+  expect((await page.request.post('/program/new')).ok()).toBeTruthy();
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSequence(page);
   await expect(page.locator('body')).not.toHaveClass(/\blv\b/);

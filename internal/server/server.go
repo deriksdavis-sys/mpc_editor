@@ -157,7 +157,9 @@ func New(templateFS, staticFS fs.FS, sqlDB *sql.DB, queries *db.Queries) *Server
 // a long-running WAV stream cannot block the rest of the UI.
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/static/") || isStreamingAudioPath(r.URL.Path) {
+		// The pad-hit stream never ends, so it must not hold the lock; it
+		// locks for each hit instead.
+		if strings.HasPrefix(r.URL.Path, "/static/") || isStreamingAudioPath(r.URL.Path) || r.URL.Path == "/api/midi/hits" {
 			s.mux.ServeHTTP(w, r)
 			return
 		}
@@ -281,6 +283,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/midi/devices", s.handleMIDIDevices)
 	s.mux.HandleFunc("/api/midi/select", s.handleMIDISelect)
 	s.mux.HandleFunc("/api/midi/recent", s.handleMIDIRecent)
+	s.mux.HandleFunc("/api/midi/hits", s.handleMIDIHits)
 	s.mux.HandleFunc("/api/midi/play", s.handleMIDIPlay)
 	s.mux.HandleFunc("/api/midi/stop", s.handleMIDIStop)
 	s.mux.HandleFunc("/api/midi/status", s.handleMIDIStatus)

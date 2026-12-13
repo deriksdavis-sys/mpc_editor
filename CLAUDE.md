@@ -91,9 +91,10 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `wav_waveform.js` | WAV detail panel waveform canvas |
 | `waveform.js` | Slicer waveform canvas |
 | `keys.js` | `Keys` — arrow keys: file list (one Tab stop; Up/Down/Home/End, Enter opens, Right/Left go into/up a folder, Space plays a WAV; no sound on move), pad grid (select by position, no sound), Bank buttons and detail tabs (Left/Right); loaded last |
+| `mpc_link.js` | `MpcLink` — pad hits from the MPC (`GET /api/midi/hits`, EventSource): select the hit pad (program page, bank changes) or move the step-grid cursor to its row (sequence page); the keyboard focus stays; arms the pad so the next Enter on a WAV in the file list loads it (`/assign/path` mode `layer`); keys 1–4 on a pad set the load layer; "Play sound" box in the top bar; loaded after `keys.js` |
 | `lowvision.js` | `LowVision` — playhead position readout (Bar · Beat · Step) and current `--ui-scale` for low-vision mode |
 
-`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `panes.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js` and `card_sync.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
+`layout.html` loads all modules except `waveform.js`; `slicer_page.html` loads `audio.js`, `waveform.js`, `panes.js`, `app.js`, and `drag_drop.js`; `sequence_page.html` loads `audio.js`, `sequencer.js`, `card_sync.js` and `mpc_link.js`. All three pages also load `lowvision.js` (after `sequencer.js`, or after `waveform.js` on the slicer page).
 
 ### Audio pipeline (`internal/audio/`)
 

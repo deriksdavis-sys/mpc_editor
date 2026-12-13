@@ -78,3 +78,16 @@ export async function waitForTabOpen(page: Page, textMatch?: string, timeoutMs =
     await page.locator('.detail-tab').first().waitFor({ timeout: timeoutMs });
   }
 }
+
+/**
+ * Answer the page's pad-hit stream (GET /api/midi/hits) at once and tell it
+ * not to reconnect for an hour. The real stream stays open, so without this
+ * waitForLoadState('networkidle') never returns. Call before page.goto.
+ */
+export async function quietMidiHits(page: Page): Promise<void> {
+  await page.route('**/api/midi/hits', route => route.fulfill({
+    status: 200,
+    headers: { 'Content-Type': 'text/event-stream' },
+    body: 'retry: 3600000\n\n',
+  }));
+}

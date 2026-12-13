@@ -21,6 +21,11 @@
                 <a href="/slicer" class="toolbar-link">Slicer</a>
                 <a href="/sequencer" class="toolbar-link">Sequencer</a>
                 <span class="toolbar-separator">|</span>
+                <label class="toolbar-check" title="When you hit a pad on the MPC, the computer also plays it">
+                    <input type="checkbox" id="mpc-sound" onchange="MpcLink.setSound(this.checked)"> Play sound
+                </label>
+                <span id="mpc-armed" class="mpc-armed" role="status" hidden></span>
+                <span class="toolbar-separator">|</span>
                 <button id="card-get-btn" onclick="CardSync.get()" title="Copy new and changed files from the MPC's card to the workspace">Get from MPC</button>
                 <button id="card-send-btn" onclick="CardSync.send()" title="Copy the open program and its samples to the MPC's card">Send to MPC</button>
                 <span id="card-send-label" class="card-send-label"></span>
@@ -97,6 +102,7 @@
     <script src="/static/js/device_transfer.js"></script>
     <script src="/static/js/card_sync.js"></script>
     <script src="/static/js/keys.js"></script>
+    <script src="/static/js/mpc_link.js"></script>
     {{if .LastDetailRelPath}}
     <script>TabManager.initFromDOM('{{.LastDetailRelPath}}');</script>
     {{end}}

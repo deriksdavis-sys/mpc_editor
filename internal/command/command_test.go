@@ -144,3 +144,32 @@ func TestMultisampleAssign(t *testing.T) {
 
 	t.Logf("modified %d pads, %d warnings", len(modified), len(warnings))
 }
+
+func TestAssignToLayer_ReplacesOnlyThatLayer(t *testing.T) {
+	prog := pgm.NewProgram()
+	var matrix pgm.SampleMatrix
+	old := &pgm.SampleRef{Name: "snare02", FilePath: "/fake/snare02.wav", Status: pgm.SampleOK}
+	SimpleAssign(prog, &matrix, []*pgm.SampleRef{old}, 3, AssignPerPad)
+
+	kick := &pgm.SampleRef{Name: "kick01", FilePath: "/fake/kick01.wav", Status: pgm.SampleOK}
+	if was := AssignToLayer(prog, &matrix, kick, 3, 2); was != "" {
+		t.Errorf("layer 3 was %q, want empty", was)
+	}
+	if got := prog.Pad(3).Layer(2).GetSampleName(); got != "kick01" {
+		t.Errorf("pad 3 layer 3 = %q", got)
+	}
+	if got := prog.Pad(3).Layer(0).GetSampleName(); got != "snare02" {
+		t.Errorf("pad 3 layer 1 changed to %q", got)
+	}
+	if matrix.Get(3, 2) != kick {
+		t.Error("matrix not set")
+	}
+
+	hat := &pgm.SampleRef{Name: "hat", FilePath: "/fake/hat.wav", Status: pgm.SampleOK}
+	if was := AssignToLayer(prog, &matrix, hat, 3, 0); was != "snare02" {
+		t.Errorf("replaced = %q, want snare02", was)
+	}
+	if got := prog.Pad(3).Layer(0).GetSampleName(); got != "hat" {
+		t.Errorf("pad 3 layer 1 = %q", got)
+	}
+}

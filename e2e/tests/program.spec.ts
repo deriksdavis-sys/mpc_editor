@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace, waitForHtmxOrTimeout } from './helpers';
+import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace, waitForHtmxOrTimeout, quietMidiHits } from './helpers';
 import path from 'path';
 
 let workspace: string;
 
 test.beforeEach(async ({ page }) => {
+  await quietMidiHits(page);
   workspace = await setupWorkspace();
   await setWorkspace(page, workspace);
   await scanWorkspace(page);

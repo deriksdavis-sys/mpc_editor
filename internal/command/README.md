@@ -17,6 +17,9 @@ Assigns a list of `SampleRef`s to consecutive pad slots starting at `startPad`.
 - Skips slots already occupied in the matrix.
 - Sets sensible defaults (level=100, pan=50) for pads that were zeroed out.
 
+**`AssignToLayer(prog, matrix, sample, pad, layer)`**
+Puts one sample on one layer (0–3) of one pad, replacing what was there; returns the replaced sample's name. Used for the keyboard load to the armed pad (`/assign/path` mode `layer`).
+
 **`MultisampleAssign(prog, matrix, samples)`**
 Builds a chromatic multisample program via `pgm.MultisampleBuilder`. Computes per-pad MIDI notes and tuning values so the samples spread across the keyboard chromatically.
 

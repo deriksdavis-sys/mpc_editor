@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import * as fs from 'fs';
-import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace } from './helpers';
+import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace, quietMidiHits } from './helpers';
 
 // Ctrl+Z on the sequence page, and Bulk Edit of a Ctrl+click selection.
 
@@ -8,6 +8,7 @@ let workspace: string;
 let seqPath: string;
 
 test.beforeEach(async ({ page }) => {
+  await quietMidiHits(page);
   workspace = await setupWorkspace();
   await setWorkspace(page, workspace);
   await scanWorkspace(page);

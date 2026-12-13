@@ -2084,6 +2084,27 @@ const SequenceEditor = (function() {
         if (handled) { e.preventDefault(); e.stopPropagation(); }
     }, true);
 
+    // focusPadRow moves the grid cursor to pad's row (same bar and step),
+    // opening its bank if it is folded, and marks the row. The keyboard focus
+    // moves only if it is already in the grid. Used by MpcLink for pad hits.
+    function focusPadRow(pad) {
+        var sel = '#seq-step-grid tr.pad-row[data-pad="' + pad + '"]';
+        var row = document.querySelector(sel);
+        if (!row) return;
+        if (row.offsetParent === null) {
+            SequencePlayer.toggleBank('abcd'.charAt(Math.floor(pad / 16))); // bank names are lowercase
+            row = document.querySelector(sel);
+        }
+        var cur = cellAt(gridCursor);
+        var cell = (cur && row.querySelector('.step-cell[data-bar="' + cur.dataset.bar + '"][data-step="' + cur.dataset.step + '"]')) ||
+            row.querySelector('.step-cell');
+        if (!cell) return;
+        var grid = document.getElementById('seq-step-grid');
+        placeCursor(cell, !!grid && grid.contains(document.activeElement));
+        document.querySelectorAll('#seq-step-grid tr.pad-row-hit').forEach(function(r) { r.classList.remove('pad-row-hit'); });
+        row.classList.add('pad-row-hit');
+    }
+
     function activate() { _editorActive = true; }
     function deactivate() { _editorActive = false; cancelAllDrags(); }
 
@@ -2103,6 +2124,7 @@ const SequenceEditor = (function() {
         toggleSnap: toggleSnap,
         restoreSnapBtn: restoreSnapBtn,
         restoreGridCursor: restoreGridCursor,
+        focusPadRow: focusPadRow,
         setPen: setPen,
         adjustBars: adjustBars,
         cancelAllDrags: cancelAllDrags

@@ -73,3 +73,22 @@ func MultisampleAssign(prog *pgm.Program, matrix *pgm.SampleMatrix, samples []*p
 	warnings = builder.Warnings
 	return
 }
+
+// AssignToLayer puts sample on one layer of one pad (layer 0–3), replacing
+// what was there, and returns the name of the sample it replaced ("" if the
+// layer was empty). The other layers do not change.
+func AssignToLayer(prog *pgm.Program, matrix *pgm.SampleMatrix, sample *pgm.SampleRef, padIdx, layerIdx int) string {
+	pad := prog.Pad(padIdx)
+	layer := pad.Layer(layerIdx)
+	was := layer.GetSampleName()
+	matrix.Set(padIdx, layerIdx, sample)
+	_ = layer.SetSampleName(sample.Name)
+	if layer.GetLevel() == 0 {
+		layer.SetLevel(100)
+	}
+	if pad.Mixer().GetLevel() == 0 {
+		pad.Mixer().SetLevel(100)
+		pad.Mixer().SetPan(50)
+	}
+	return was
+}

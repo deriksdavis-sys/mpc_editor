@@ -195,3 +195,48 @@ func TestPlayerRefusesButtonChannel(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentSubscribeGetsEachNewHit(t *testing.T) {
+	r := NewRecent(4)
+	ch, cancel := r.Subscribe()
+	r.Feed([]byte{0x90, 40, 99}, time.Now())
+	r.Feed([]byte{0x80, 40, 0}, time.Now()) // note-off: not a hit
+	select {
+	case h := <-ch:
+		if h.Note != 40 || h.Velocity != 99 || h.Channel != 1 {
+			t.Fatalf("hit = %+v", h)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no hit")
+	}
+	if got := r.Last(1); len(got) != 1 || got[0].Note != 40 {
+		t.Fatalf("Last still has the hit for Claude: %+v", got)
+	}
+	cancel()
+	r.Feed([]byte{0x90, 41, 99}, time.Now()) // after cancel: must not block or panic
+	select {
+	case h, ok := <-ch:
+		if ok {
+			t.Fatalf("hit after cancel: %+v", h)
+		}
+	default:
+	}
+}
+
+func TestRecentFeedNeverBlocksOnASlowSubscriber(t *testing.T) {
+	r := NewRecent(4)
+	_, cancel := r.Subscribe()
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < 1000; i++ {
+			r.Feed([]byte{0x90, 40, 99}, time.Now())
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Feed blocked")
+	}
+}

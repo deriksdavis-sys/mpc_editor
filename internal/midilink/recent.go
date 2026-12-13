@@ -23,6 +23,9 @@ type Recent struct {
 	hits []Hit // ring buffer
 	next int   // index of the next write
 	n    int   // number of stored hits
+
+	subs map[int]chan Hit // Subscribe's listeners
+	nsub int              // next subscriber id
 }
 
 // NewRecent returns a Recent that keeps up to capacity hits (32 if capacity <= 0).
@@ -46,7 +49,36 @@ func (r *Recent) Feed(msg []byte, at time.Time) {
 	if r.n < len(r.hits) {
 		r.n++
 	}
+	for _, ch := range r.subs {
+		select {
+		case ch <- h:
+		default: // a slow listener loses the hit; the MIDI thread never waits
+		}
+	}
 	r.mu.Unlock()
+}
+
+// Subscribe returns a channel that gets each new hit (the stored hits stay
+// for Last). cancel stops the hits and closes the channel.
+func (r *Recent) Subscribe() (hits <-chan Hit, cancel func()) {
+	ch := make(chan Hit, 16)
+	r.mu.Lock()
+	if r.subs == nil {
+		r.subs = map[int]chan Hit{}
+	}
+	id := r.nsub
+	r.nsub++
+	r.subs[id] = ch
+	r.mu.Unlock()
+	var once sync.Once
+	return ch, func() {
+		once.Do(func() {
+			r.mu.Lock()
+			delete(r.subs, id)
+			r.mu.Unlock()
+			close(ch)
+		})
+	}
 }
 
 // Last returns up to n hits, newest first.

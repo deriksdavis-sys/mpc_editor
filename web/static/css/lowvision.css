@@ -327,3 +327,5 @@ body.lv .seq-pen-btn.active { background: #ffd400; color: #000; border-color: #f
 body.lv #seq-step-grid .step-cell.step-pending { background-color: #ffd400 !important; }
 body.lv #seq-step-grid .step-cell.step-erasing { background-color: #ff4040 !important; }
 body.lv .seq-sel-hint { color: #ffd400; font-size: 1.2em; }
+body.lv .pad-btn.armed { outline: 6px solid #ffd400; outline-offset: 2px; }
+body.lv .mpc-armed { font-size: 1.2em; }

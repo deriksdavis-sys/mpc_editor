@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace } from './helpers';
+import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace, quietMidiHits } from './helpers';
 
 // Mouse note drawing: the Off / Draw switch after the sequence name.
 // Off (default): double-click places or erases a note. Draw: left button
@@ -8,6 +8,7 @@ import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace } from '.
 let workspace: string;
 
 test.beforeEach(async ({ page }) => {
+  await quietMidiHits(page);
   workspace = await setupWorkspace();
   await setWorkspace(page, workspace);
   await scanWorkspace(page);

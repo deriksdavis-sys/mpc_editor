@@ -249,7 +249,16 @@ func (s *Server) handleAssignPath(w http.ResponseWriter, r *http.Request) {
 		assignMode = command.AssignPerPad
 	}
 
-	if mode == "multisample" {
+	if mode == "layer" {
+		// One sample onto one layer of the pad (keyboard load of the armed pad).
+		layerIdx := parseIntParam(r, "layer", 0)
+		if layerIdx < 0 || layerIdx > 3 || len(samples) == 0 || samples[0] == nil {
+			http.Error(w, "layer must be 0-3 and one sample is needed", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("X-Replaced", command.AssignToLayer(s.session.Program, &s.session.Matrix, samples[0], padIdx, layerIdx))
+		w.Header().Set("X-Loaded", samples[0].Name)
+	} else if mode == "multisample" {
 		command.MultisampleAssign(s.session.Program, &s.session.Matrix, samples)
 	} else {
 		command.SimpleAssign(s.session.Program, &s.session.Matrix, samples, padIdx, assignMode)

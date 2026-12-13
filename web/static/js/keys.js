@@ -87,6 +87,9 @@ const Keys = (function() {
             stop(e);
             if (entry.classList.contains('is-dir')) pendingFocus = 'first';
             entry.click();
+            // A pad hit on the MPC armed a pad: Enter on a WAV also loads it there.
+            if (typeof MpcLink !== 'undefined' && !entry.classList.contains('is-dir') &&
+                /\.wav$/i.test(entry.dataset.path || '')) MpcLink.loadArmed(entry.dataset.path);
             return;
         case 'ArrowRight':
             stop(e);
@@ -153,6 +156,13 @@ const Keys = (function() {
         var entry = t.closest('#file-nav .browser-entry');
         if (entry && t === entry) { onListKey(e, entry); return; }
 
+        // Keys 1-4 on a pad: the layer that keyboard loads go to (MpcLink).
+        if (/^[1-4]$/.test(e.key) && t.closest('.pad-btn') && typeof MpcLink !== 'undefined') {
+            stop(e);
+            MpcLink.setLayer(parseInt(e.key, 10));
+            return;
+        }
+
         var arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ||
             e.key === 'ArrowUp' || e.key === 'ArrowDown';
         if (!arrow) {
@@ -191,5 +201,5 @@ const Keys = (function() {
         if (e.target.closest && e.target.closest('#file-nav .nav-divider')) setTimeout(refreshList, 0);
     });
 
-    return { refreshList: refreshList };
+    return { refreshList: refreshList, selectPad: selectPad };
 })();
