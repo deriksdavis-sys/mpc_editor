@@ -10,7 +10,8 @@
     <script src="/static/js/htmx.min.js"></script>
 </head>
 <body class="{{if .LowVision}}lv{{end}}" style="--ui-scale: {{.UIScale}}">
-    <header class="app-header">
+    <header class="app-header seq-page-header">
+        <a href="/" id="seq-home-link" class="seq-home-link" title="Back to the main page with the file list (Alt+M)">Main page</a>
         <h1><span class="title-mpc">MPC</span> <span class="title-editor">Editor</span> &mdash; Sequence</h1>
     </header>
 
@@ -25,6 +26,16 @@
     <script src="/static/js/lowvision.js"></script>
     <script src="/static/js/card_sync.js"></script>
     <script src="/static/js/mpc_link.js"></script>
+    <script>
+        // Alt+M: back to the main page (the Main page link). Capture phase,
+        // so it works from the step grid too.
+        document.addEventListener('keydown', function(e) {
+            if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyM') {
+                e.preventDefault();
+                document.getElementById('seq-home-link').click();
+            }
+        }, true);
+    </script>
 </body>
 </html>
 {{end}}

@@ -4222,3 +4222,12 @@ body.pane-resizing .browser-layout { transition: none; }
 .mpc-armed[hidden] { display: none; }
 .pad-btn.armed { outline: 4px solid #ffd400; outline-offset: 1px; }
 #seq-step-grid tr.pad-row-hit > :first-child { box-shadow: inset 6px 0 0 #ffd400; }
+
+/* Sequencer page: Main page link at the left of the top bar */
+.seq-page-header { display: flex; align-items: center; gap: 1rem; }
+.seq-home-link {
+    font-size: calc(16px * var(--ui-scale, 1)); font-weight: 700;
+    color: #fff; background: #2f2f2f; border: 2px solid #777; border-radius: 4px;
+    padding: 4px 12px; text-decoration: none;
+}
+.seq-home-link:hover, .seq-home-link:focus { border-color: #4a9eff; }

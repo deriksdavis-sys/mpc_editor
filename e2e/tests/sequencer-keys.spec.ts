@@ -196,3 +196,23 @@ test('in a sequence tab on the main page the grid keys work and Space plays only
   expect(await page.evaluate('window.__previews')).toEqual([pad]);
   expect(await page.evaluate('window.__pads')).toBe(0);
 });
+
+test('the Sequencer page has a Main page link at the left of the top bar', async ({ page }) => {
+  await openSeq(page);
+  const link = page.locator('.app-header a#seq-home-link');
+  await expect(link).toHaveText('Main page');
+  const linkBox = (await link.boundingBox())!;
+  const titleBox = (await page.locator('.app-header h1').boundingBox())!;
+  expect(linkBox.x).toBeLessThan(titleBox.x);
+  await link.click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator('#file-nav').waitFor();
+});
+
+test('Alt+M on the Sequencer page goes to the main page, also from the grid', async ({ page }) => {
+  await openSeq(page);
+  await page.locator('#seq-step-grid .step-cell').first().focus();
+  await page.keyboard.press('Alt+m');
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator('#file-nav').waitFor();
+});

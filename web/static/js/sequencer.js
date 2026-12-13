@@ -1284,7 +1284,9 @@ const SequenceEditor = (function() {
     // places or erases one note.
 
     var pen = 'off'; // 'off' | 'draw'
-    var stroke = null; // { kind: 'draw'|'erase', cells: [] } while a button is held
+    // stroke holds the notes as data (noteTarget), not as cells, so a grid
+    // redraw in the middle of a drag does not lose it.
+    var stroke = null; // { kind: 'draw'|'erase', targets: [], seen: {} } while a button is held
 
     function setPen(p) {
         pen = p;
@@ -1298,22 +1300,39 @@ const SequenceEditor = (function() {
     }
 
     // penApply adds (draw) or removes (erase) the notes of cells in one change.
-    function penApply(cells, kind) {
-        var targets = cells.map(noteTarget).filter(function(t) { return t.pad >= 0 && t.global_step >= 0; });
+    function penApply(cells, kind) { penSend(cells.map(noteTarget), kind); }
+
+    function penSend(targets, kind) {
+        targets = targets.filter(function(t) { return t.pad >= 0 && t.global_step >= 0; });
         if (targets.length === 0) return;
         postEdit({ action: kind === 'draw' ? 'multi_add' : 'multi_delete', events: JSON.stringify(targets) });
     }
 
+    function targetKey(t) { return t.pad + ':' + t.global_step; }
+
+    function markStroke(cell) {
+        if (stroke.kind === 'draw') cell.classList.add('step-active', 'step-pending');
+        else cell.classList.add('step-erasing');
+    }
+
     function strokeVisit(cell) {
-        if (!stroke || !cell || stroke.cells.indexOf(cell) >= 0) return;
+        if (!stroke || !cell) return;
+        var t = noteTarget(cell), k = targetKey(t);
+        if (stroke.seen[k]) return;
         var active = cell.classList.contains('step-active');
-        if (stroke.kind === 'draw' && !active) {
-            cell.classList.add('step-active', 'step-pending');
-            stroke.cells.push(cell);
-        } else if (stroke.kind === 'erase' && active) {
-            cell.classList.add('step-erasing');
-            stroke.cells.push(cell);
+        if ((stroke.kind === 'draw' && !active) || (stroke.kind === 'erase' && active)) {
+            stroke.seen[k] = true;
+            stroke.targets.push(t);
+            markStroke(cell);
         }
+    }
+
+    // remarkStroke shows the stroke again on a redrawn grid.
+    function remarkStroke() {
+        document.querySelectorAll('#seq-step-grid .step-cell').forEach(function(c) {
+            var gs = getGlobalStep(c);
+            if (stroke.seen[c.dataset.pad + ':' + gs]) markStroke(c);
+        });
     }
 
     document.addEventListener('mousedown', function(e) {
@@ -1325,7 +1344,7 @@ const SequenceEditor = (function() {
         if (e.button === 2 && isInSelection(cell)) return; // right-click opens Bulk Edit
         e.preventDefault();
         clearSelection(); // a plain click ends the selection
-        stroke = { kind: e.button === 2 ? 'erase' : 'draw', cells: [] };
+        stroke = { kind: e.button === 2 ? 'erase' : 'draw', targets: [], seen: {} };
         strokeVisit(cell);
     });
 
@@ -1337,9 +1356,9 @@ const SequenceEditor = (function() {
 
     document.addEventListener('mouseup', function() {
         if (!stroke) return;
-        var cells = stroke.cells, kind = stroke.kind;
+        var targets = stroke.targets, kind = stroke.kind;
         stroke = null;
-        penApply(cells, kind);
+        penSend(targets, kind);
     });
 
     document.addEventListener('dblclick', function(e) {
@@ -1929,14 +1948,10 @@ const SequenceEditor = (function() {
     // Cancel all active drag operations.
     // Called on window blur (mouse released outside window) and on HTMX grid
     // swaps so drag state never outlives the DOM elements it references.
+    // cancelAllDrags runs after every grid swap. A pen stroke whose button is
+    // still held goes on: it is shown again on the new grid.
     function cancelAllDrags() {
-        if (stroke) {
-            stroke.cells.forEach(function(c) {
-                c.classList.remove('step-pending', 'step-erasing');
-                if (!c.dataset.vel) c.classList.remove('step-active');
-            });
-            stroke = null;
-        }
+        if (stroke) remarkStroke();
         if (drag) {
             if (drag.el) drag.el.classList.remove('step-dragging');
             if (dragOverCell) { dragOverCell.classList.remove('step-drop-target'); dragOverCell = null; }
@@ -1951,7 +1966,7 @@ const SequenceEditor = (function() {
         if (contInsert) { contInsert.el.remove(); contInsert = null; }
     }
 
-    window.addEventListener('blur', cancelAllDrags);
+    window.addEventListener('blur', function() { dropStroke(); cancelAllDrags(); });
 
     // ---- step grid keys: one Tab stop, a cursor cell, arrows move it ----
     // gridCursor keeps the cursor's place across grid redraws (every edit
@@ -2106,7 +2121,18 @@ const SequenceEditor = (function() {
     }
 
     function activate() { _editorActive = true; }
-    function deactivate() { _editorActive = false; cancelAllDrags(); }
+    // dropStroke ends a pen stroke without saving it (window lost focus,
+    // editor left).
+    function dropStroke() {
+        if (!stroke) return;
+        stroke = null;
+        document.querySelectorAll('#seq-step-grid .step-pending, #seq-step-grid .step-erasing').forEach(function(c) {
+            c.classList.remove('step-pending', 'step-erasing');
+            if (!c.dataset.vel) c.classList.remove('step-active');
+        });
+    }
+
+    function deactivate() { _editorActive = false; dropStroke(); cancelAllDrags(); }
 
     return {
         activate: activate,

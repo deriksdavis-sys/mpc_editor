@@ -157,3 +157,26 @@ test('the switch starts at Off again after a reload', async ({ page }) => {
   await expect(page.locator('.seq-pen-btn--off')).toHaveClass(/active/);
   await expect(page.locator('.seq-mode-btn--view')).toHaveClass(/active/);
 });
+
+test('a grid redraw in the middle of a drag does not lose the drag', async ({ page }) => {
+  await page.locator('.seq-pen-btn--draw').click();
+  const pad = await rowPad(page);
+  for (const s of [0, 1, 2]) { await cell(page, pad, s).click(); await expect(cell(page, pad, s)).toHaveClass(/step-active/); await settle(page); }
+  const edits = await countEdits(page);
+  const a = (await cell(page, pad, 0).boundingBox())!;
+  const c = (await cell(page, pad, 1).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down({ button: 'right' });
+  // The grid of the previous change arrives now (postEdit swaps it a frame later).
+  await page.evaluate('var g = document.getElementById("sequence-grid"); g.innerHTML = g.innerHTML; ' +
+    'g.querySelectorAll(".step-erasing, .step-pending").forEach(function(c) { c.classList.remove("step-erasing", "step-pending"); }); ' +
+    'SequencePlayer.afterDetailSwap();');
+  await expect(cell(page, pad, 0)).toHaveClass(/step-erasing/); // still shown as being erased
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 8 });
+  await page.mouse.up({ button: 'right' });
+  await expect(cell(page, pad, 0)).not.toHaveClass(/step-active/);
+  await expect(cell(page, pad, 1)).not.toHaveClass(/step-active/);
+  await expect(cell(page, pad, 2)).toHaveClass(/step-active/);
+  await settle(page);
+  expect(edits()).toBe(1);
+});
