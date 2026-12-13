@@ -1052,6 +1052,7 @@ const SequenceEditor = (function() {
         if (gs < 0) return;
         selectedCells.add(cellKey(pad, gs));
         cell.classList.add('step-selected');
+        updateSelHint();
     }
 
     function removeFromSelection(cell) {
@@ -1059,10 +1060,21 @@ const SequenceEditor = (function() {
         var gs = getGlobalStep(cell);
         selectedCells.delete(cellKey(pad, gs));
         cell.classList.remove('step-selected');
+        updateSelHint();
+    }
+
+    // The line under the pen switch: how many notes are selected.
+    function updateSelHint() {
+        var hint = document.getElementById('seq-sel-hint');
+        if (!hint) return;
+        var n = selectedCells.size;
+        hint.hidden = n === 0;
+        hint.textContent = n === 0 ? '' : (n === 1 ? '1 note selected' : n + ' notes selected') + ' – right-click one to edit all';
     }
 
     function clearSelection() {
         selectedCells.clear();
+        updateSelHint();
         document.querySelectorAll('#seq-step-grid .step-selected').forEach(function(el) {
             el.classList.remove('step-selected');
         });
@@ -1161,14 +1173,32 @@ const SequenceEditor = (function() {
         };
     }
 
-    function postEdit(params) {
+    function postEdit(params) { postGrid('/sequence/event/edit', params); }
+
+    // undo puts back the sequence as it was before its last change (Ctrl+Z).
+    // The big bottom message says what was undone, or why nothing was.
+    function undo() {
+        postGrid('/sequence/undo', {}, function(r) {
+            say('Undone: ' + (r.headers.get('X-Undo-Label') || 'last change'));
+        }, function(text) { say(text.trim()); });
+    }
+
+    function say(text) {
+        if (typeof lvBanner === 'function') lvBanner(text);
+    }
+
+    // postGrid posts to a route that answers with the grid partial and swaps
+    // it in. onOk(response) runs on success; onRefused(text) on a 409.
+    function postGrid(url, params, onOk, onRefused) {
         var meta = gridMeta();
         if (!meta) return;
         var body = new URLSearchParams(Object.assign({ path: meta.path, pgm: meta.pgm, tsig: meta.tsig, division: meta.division, track: meta.track }, params));
         if (typeof LiveView !== 'undefined') LiveView.ownWrite();
-        fetch('/sequence/event/edit', { method: 'POST', body: body })
+        fetch(url, { method: 'POST', body: body })
             .then(function(r) {
+                if (r.status === 409 && onRefused) return r.text().then(function(t) { onRefused(t); });
                 if (!r.ok) return r.text().then(function(t) { console.error('seq edit error:', t); });
+                if (onOk) onOk(r);
                 return r.text();
             })
             .then(function(html) {
@@ -1246,14 +1276,15 @@ const SequenceEditor = (function() {
         }
     });
 
-    // ---- pen: Off / Draw / Erase switch after the sequence name ----
-    // Draw and Erase are Insert mode: a click or a drag over steps adds (Draw)
-    // or removes (Erase) notes, shown at once and saved as one change on
-    // release. Off (the default, any other mode): double-click places or
-    // erases one note.
+    // ---- pen: Off / Draw switch after the sequence name ----
+    // Draw is Insert mode: a click or a drag over steps with the left button
+    // adds notes, with the right button removes notes; shown at once and
+    // saved as one change on release. A right-click on a selected note opens
+    // Bulk Edit instead. Off (the default, any other mode): double-click
+    // places or erases one note.
 
-    var pen = 'off'; // 'off' | 'draw' | 'erase'
-    var stroke = null; // { cells: [] } while the mouse button is held
+    var pen = 'off'; // 'off' | 'draw'
+    var stroke = null; // { kind: 'draw'|'erase', cells: [] } while a button is held
 
     function setPen(p) {
         pen = p;
@@ -1276,22 +1307,25 @@ const SequenceEditor = (function() {
     function strokeVisit(cell) {
         if (!stroke || !cell || stroke.cells.indexOf(cell) >= 0) return;
         var active = cell.classList.contains('step-active');
-        if (pen === 'draw' && !active) {
+        if (stroke.kind === 'draw' && !active) {
             cell.classList.add('step-active', 'step-pending');
             stroke.cells.push(cell);
-        } else if (pen === 'erase' && active) {
+        } else if (stroke.kind === 'erase' && active) {
             cell.classList.add('step-erasing');
             stroke.cells.push(cell);
         }
     }
 
     document.addEventListener('mousedown', function(e) {
-        if (!_editorActive || mode !== 'insert' || pen === 'off' || e.button !== 0) return;
+        if (!_editorActive || mode !== 'insert' || pen === 'off') return;
+        if (e.button !== 0 && e.button !== 2) return;
         if (e.ctrlKey || e.metaKey) return;
         var cell = e.target.closest('#seq-step-grid .step-cell');
         if (!cell) return;
+        if (e.button === 2 && isInSelection(cell)) return; // right-click opens Bulk Edit
         e.preventDefault();
-        stroke = { cells: [] };
+        clearSelection(); // a plain click ends the selection
+        stroke = { kind: e.button === 2 ? 'erase' : 'draw', cells: [] };
         strokeVisit(cell);
     });
 
@@ -1303,9 +1337,9 @@ const SequenceEditor = (function() {
 
     document.addEventListener('mouseup', function() {
         if (!stroke) return;
-        var cells = stroke.cells;
+        var cells = stroke.cells, kind = stroke.kind;
         stroke = null;
-        penApply(cells, pen);
+        penApply(cells, kind);
     });
 
     document.addEventListener('dblclick', function(e) {
@@ -1556,7 +1590,9 @@ const SequenceEditor = (function() {
     document.addEventListener('contextmenu', function(e) {
         if (!_editorActive) return;
         var cell = e.target.closest('#seq-step-grid .step-cell');
-        if (!cell || !cell.classList.contains('step-active')) return;
+        if (!cell) return;
+        if (mode === 'insert' && pen === 'draw' && !isInSelection(cell)) { e.preventDefault(); return; }
+        if (!cell.classList.contains('step-active')) return;
         e.preventDefault();
 
         if (selectedCells.size > 0 && !isInSelection(cell)) {
@@ -1637,14 +1673,15 @@ const SequenceEditor = (function() {
             title.textContent = multi ? 'Bulk Edit (' + cnt + ' events)' : 'Event Details';
         }
 
-        // Position near click, but keep on screen.
-        var panelW = 240, panelH = 130;
+        // Position near the click, but keep the whole panel on screen: show
+        // it first, then measure its real size (it grows with the UI scale).
+        panel.style.display = 'block';
+        var box = panel.getBoundingClientRect();
         var vw = window.innerWidth, vh = window.innerHeight;
-        var left = Math.min(x + 8, vw - panelW - 8);
-        var top = Math.min(y + 8, vh - panelH - 8);
+        var left = Math.max(8, Math.min(x + 8, vw - box.width - 8));
+        var top = Math.max(8, Math.min(y + 8, vh - box.height - 8));
         panel.style.left = left + 'px';
         panel.style.top = top + 'px';
-        panel.style.display = 'block';
     }
 
     function saveDetail() {
@@ -1714,7 +1751,18 @@ const SequenceEditor = (function() {
     // Close detail on Escape; Delete selected events on Delete key.
     document.addEventListener('keydown', function(e) {
         if (!_editorActive) return;
-        if (e.key === 'Escape') { closeDetail(); return; }
+        if (e.key === 'Escape') {
+            var open = document.getElementById('seq-event-detail');
+            if (open && open.style.display !== 'none') closeDetail(); else clearSelection();
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+            var t = e.target;
+            if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; // the box's own undo
+            e.preventDefault();
+            undo();
+            return;
+        }
         if (e.key === 'Delete') {
             var panel = document.getElementById('seq-event-detail');
             if (panel && panel.style.display !== 'none') return; // let the panel handle it
@@ -1980,7 +2028,16 @@ const SequenceEditor = (function() {
     document.addEventListener('keydown', function(e) {
         if (!_editorActive) return;
         var cell = e.target.closest && e.target.closest('#seq-step-grid .step-cell');
-        if (!cell || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (!cell) return;
+        if (e.key === ' ' && (e.ctrlKey || e.metaKey) && !e.altKey) {
+            // Ctrl+Space: add the note under the cursor to the selection, or remove it.
+            if (cell.classList.contains('step-active')) {
+                if (isInSelection(cell)) removeFromSelection(cell); else addToSelection(cell);
+            }
+            e.preventDefault(); e.stopPropagation();
+            return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         var key = e.key;
         var handled = true;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].indexOf(key) >= 0) {
@@ -1988,13 +2045,26 @@ const SequenceEditor = (function() {
         } else if (key === ' ') {
             SequenceEditor.previewPad(parseInt(cell.dataset.pad));
         } else if (key === 'Enter') {
-            if (mode === 'insert') {
-                var has = cell.classList.contains('step-active');
-                if ((pen === 'draw' && !has) || (pen === 'erase' && has)) {
-                    placeCursor(cell, false);
-                    refocusGrid = true;
-                    penApply([cell], pen);
+            if (selectedCells.size > 0) {
+                // Enter with a selection: Bulk Edit (or Event Details for one note).
+                var r0 = cell.getBoundingClientRect();
+                detailFromCont = false;
+                if (selectedCells.size > 1) {
+                    detailPad = -1; detailStep = -1; detailBar = -1;
+                    openDetail(r0.right, r0.bottom, 100, 23, true);
+                } else {
+                    var one = document.querySelector('#seq-step-grid .step-cell.step-selected') || cell;
+                    detailPad = parseInt(one.dataset.pad);
+                    detailStep = parseInt(one.dataset.step);
+                    detailBar = parseInt(one.dataset.bar) || 1;
+                    openDetail(r0.right, r0.bottom, parseInt(one.dataset.vel) || 100,
+                        parseInt(one.dataset.dur) || 23, false, undefined, one.dataset.variation);
                 }
+                refocusGrid = true;
+            } else if (mode === 'insert') {
+                placeCursor(cell, false);
+                refocusGrid = true;
+                penApply([cell], cell.classList.contains('step-active') ? 'erase' : 'draw');
             } else if (mode === 'edit' && cell.classList.contains('step-active')) {
                 clearSelection();
                 detailPad = parseInt(cell.dataset.pad);

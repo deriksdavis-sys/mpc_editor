@@ -1,9 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
 import { setupWorkspace, cleanupWorkspace, setWorkspace, scanWorkspace } from './helpers';
 
-// Mouse note drawing: the Off / Draw / Erase switch after the sequence name.
-// Off (default): double-click places or erases a note. Draw / Erase: click
-// or drag; one saved change per stroke.
+// Mouse note drawing: the Off / Draw switch after the sequence name.
+// Off (default): double-click places or erases a note. Draw: left button
+// places, right button erases, by click or drag; one saved change per stroke.
 
 let workspace: string;
 
@@ -43,7 +43,7 @@ async function settle(page: Page): Promise<void> {
 test('the switch sits right after the sequence name and starts at Off', async ({ page }) => {
   const sw = page.locator('.sequence-title + .seq-pen');
   await expect(sw).toBeVisible();
-  await expect(sw.locator('button')).toHaveText(['Off', 'Draw', 'Erase']);
+  await expect(sw.locator('button')).toHaveText(['Off', 'Draw']);
   await expect(sw.locator('.seq-pen-btn--off')).toHaveClass(/active/);
 });
 
@@ -97,45 +97,54 @@ test('Draw: dragging over steps places a note on each, saved as one change', asy
   expect(edits()).toBe(1);
 });
 
-test('Erase: dragging over notes erases them; clicking an empty step does nothing', async ({ page }) => {
+test('Draw: right-dragging over notes erases them as one change', async ({ page }) => {
   await page.locator('.seq-pen-btn--draw').click();
   const pad = await rowPad(page);
   for (const s of [0, 1, 2]) { await cell(page, pad, s).click(); await expect(cell(page, pad, s)).toHaveClass(/step-active/); await settle(page); }
-  await page.locator('.seq-pen-btn--erase').click();
+  const edits = await countEdits(page);
   const a = (await cell(page, pad, 0).boundingBox())!;
   const c = (await cell(page, pad, 1).boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
   await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 8 });
-  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
   await expect(cell(page, pad, 0)).not.toHaveClass(/step-active/);
   await expect(cell(page, pad, 1)).not.toHaveClass(/step-active/);
   await expect(cell(page, pad, 2)).toHaveClass(/step-active/);
   await settle(page);
-  await cell(page, pad, 5).click();
+  expect(edits()).toBe(1);
+  await expect(page.locator('#seq-event-detail')).toBeHidden();
+});
+
+test('Draw: right-click erases one note; right-click on an empty step does nothing', async ({ page }) => {
+  await page.locator('.seq-pen-btn--draw').click();
+  const pad = await rowPad(page);
+  await cell(page, pad, 3).click();
+  await expect(cell(page, pad, 3)).toHaveClass(/step-active/);
+  await settle(page);
+  await cell(page, pad, 3).click({ button: 'right' });
+  await expect(cell(page, pad, 3)).not.toHaveClass(/step-active/);
+  await settle(page);
+  await cell(page, pad, 6).click({ button: 'right' });
   await page.waitForTimeout(400);
-  await expect(cell(page, pad, 5)).not.toHaveClass(/step-active/);
+  await expect(cell(page, pad, 6)).not.toHaveClass(/step-active/);
 });
 
 test('Off sets View mode; the Insert button selects Draw', async ({ page }) => {
-  await page.locator('.seq-pen-btn--erase').click();
+  await page.locator('.seq-pen-btn--draw').click();
   await page.locator('.seq-pen-btn--off').click();
   await expect(page.locator('.seq-mode-btn--view')).toHaveClass(/active/);
   await page.locator('.seq-mode-btn--insert').click();
   await expect(page.locator('.seq-pen-btn--draw')).toHaveClass(/active/);
 });
 
-test('keyboard: Enter places in Draw and erases in Erase', async ({ page }) => {
+test('keyboard: Enter in Draw places a note on an empty step and erases a note', async ({ page }) => {
   await page.locator('.seq-pen-btn--draw').click();
   const pad = await rowPad(page);
   await cell(page, pad, 4).focus();
   await page.keyboard.press('Enter');
   await expect(cell(page, pad, 4)).toHaveClass(/step-active/);
-  await page.keyboard.press('Enter'); // Draw keeps the note
-  await page.waitForTimeout(400);
-  await expect(cell(page, pad, 4)).toHaveClass(/step-active/);
-  await page.locator('.seq-pen-btn--erase').click();
-  await cell(page, pad, 4).focus();
+  await settle(page);
   await page.keyboard.press('Enter');
   await expect(cell(page, pad, 4)).not.toHaveClass(/step-active/);
 });

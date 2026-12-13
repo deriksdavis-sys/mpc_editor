@@ -4211,5 +4211,7 @@ body.pane-resizing .browser-layout { transition: none; }
 .seq-pen { display: inline-flex; gap: 0.25rem; vertical-align: middle; }
 .seq-pen-btn.active { background: #4a9eff; color: #000; border-color: #4a9eff; }
 #seq-step-grid .step-cell.step-pending { background-color: #4a9eff !important; opacity: 1 !important; }
-#seq-step-grid .step-cell.step-erasing { opacity: 0.2 !important; }
+#seq-step-grid .step-cell.step-erasing { background-color: #e03b3b !important; opacity: 1 !important; }
+.seq-sel-hint { display: inline-block; margin-left: 0.75rem; font-weight: 600; vertical-align: middle; }
+.seq-sel-hint[hidden] { display: none; }
 #seq-step-grid[data-seq-mode="insert"] .step-cell { cursor: crosshair; }

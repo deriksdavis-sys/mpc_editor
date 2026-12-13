@@ -325,3 +325,5 @@ body.lv #seq-step-grid .step-cell:focus {
 /* Off / Draw / Erase switch: yellow when chosen. */
 body.lv .seq-pen-btn.active { background: #ffd400; color: #000; border-color: #ffd400; }
 body.lv #seq-step-grid .step-cell.step-pending { background-color: #ffd400 !important; }
+body.lv #seq-step-grid .step-cell.step-erasing { background-color: #ff4040 !important; }
+body.lv .seq-sel-hint { color: #ffd400; font-size: 1.2em; }

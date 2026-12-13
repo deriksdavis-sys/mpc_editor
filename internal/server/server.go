@@ -45,6 +45,7 @@ type Server struct {
 	templates       *template.Template
 	startupScanDone chan struct{}
 	mux             *http.ServeMux
+	seqUndo         seqUndoStore // undo lists of the sequence page (seq_undo.go)
 	staticFS        fs.FS
 	lastDeviceKey   string // fingerprint of last rendered device status; "" = no device
 
@@ -224,6 +225,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/sequence/event/edit", s.handleSequenceEventEdit)
 	s.mux.HandleFunc("/sequence/new", s.handleSequenceNew)
 	s.mux.HandleFunc("/sequence/toggle-loop", s.handleSequenceToggleLoop)
+	s.mux.HandleFunc("/sequence/undo", s.handleSequenceUndo)
 
 	// Edit operations
 	s.mux.HandleFunc("/edit/remove-all-samples", s.handleRemoveAllSamples)

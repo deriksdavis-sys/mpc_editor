@@ -317,10 +317,12 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 		sequence.Events = append(sequence.Events, hidden...) // WriteEvents sorts by tick
 	}
 
+	commit := s.seqUndo.begin(seqPath)
 	if err := seq.WriteEvents(seqPath, sequence); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	commit(editLabel(action, countTargets(r)))
 
 	// Re-open to confirm round-trip.
 	sequence, err = seq.Open(seqPath)
@@ -708,10 +710,12 @@ func (s *Server) handleSequenceUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if newBPM != sequence.BPM || newBars != sequence.Bars {
+		commit := s.seqUndo.begin(path)
 		if err := seq.PatchFile(path, newBPM, newBars); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		commit("tempo or bars change")
 		// Re-read the patched file so our in-memory state matches disk exactly.
 		if s2, err2 := seq.Open(path); err2 == nil {
 			sequence = s2
@@ -782,10 +786,12 @@ func (s *Server) handleSequenceToggleLoop(w http.ResponseWriter, r *http.Request
 		return
 	}
 	newLoop := !sequence.Loop
+	commit := s.seqUndo.begin(path)
 	if err := seq.PatchLoop(path, newLoop); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	commit("loop switch")
 	w.Header().Set("Content-Type", "application/json")
 	if newLoop {
 		fmt.Fprint(w, `{"loop":true}`)
