@@ -1,6 +1,11 @@
 {{define "sequence_header.html"}}
 <div class="sequence-header">
     <h3 class="sequence-title">[SEQ] {{.FileName}}</h3>
+    <div class="seq-pen" role="group" aria-label="Mouse tool">
+        <button type="button" class="btn-sm seq-pen-btn seq-pen-btn--off active" aria-pressed="true" onclick="SequenceEditor.setPen('off')" title="Double-click a step to place or erase a note">Off</button>
+        <button type="button" class="btn-sm seq-pen-btn seq-pen-btn--draw" aria-pressed="false" onclick="SequenceEditor.setPen('draw')" title="Click or drag over steps to place notes">Draw</button>
+        <button type="button" class="btn-sm seq-pen-btn seq-pen-btn--erase" aria-pressed="false" onclick="SequenceEditor.setPen('erase')" title="Click or drag over notes to erase them">Erase</button>
+    </div>
     <div class="sequence-file-location">File Location: <span class="sequence-path">{{.Path}}</span></div>
 
     <form class="sequence-meta-form"

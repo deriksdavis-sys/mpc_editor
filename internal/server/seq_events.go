@@ -77,8 +77,17 @@ func seqUpdate(events []seq.Event, targetTick uint32, padIndex, velocity, durati
 }
 
 type multiTarget struct {
-	Pad        int `json:"pad"`
-	GlobalStep int `json:"global_step"`
+	Pad        int  `json:"pad"`
+	GlobalStep int  `json:"global_step"`
+	Tick       *int `json:"tick,omitempty"` // raw tick of an off-grid note; overrides GlobalStep
+}
+
+// at is the target's tick: its raw tick when given, else its step's tick.
+func (t multiTarget) at(ticksPerStep int) uint32 {
+	if t.Tick != nil && *t.Tick >= 0 {
+		return uint32(*t.Tick)
+	}
+	return uint32(t.GlobalStep * ticksPerStep)
 }
 
 type multiMoveTarget struct {
@@ -110,7 +119,7 @@ func seqMultiDelete(events []seq.Event, targets []multiTarget, ticksPerStep int,
 	}
 	counts := make(map[key]int, len(targets))
 	for _, t := range targets {
-		counts[key{uint32(t.GlobalStep * ticksPerStep), t.Pad}]++
+		counts[key{t.at(ticksPerStep), t.Pad}]++
 	}
 	out := make([]seq.Event, 0, len(events))
 	for _, ev := range events {
@@ -120,6 +129,35 @@ func seqMultiDelete(events []seq.Event, targets []multiTarget, ticksPerStep int,
 			continue
 		}
 		out = append(out, ev)
+	}
+	return out
+}
+
+// seqMultiAdd adds a note at each target step that has no note for that pad
+// yet (the Draw tool). Steps that already have one are left as they are.
+func seqMultiAdd(events []seq.Event, targets []multiTarget, ticksPerStep, velocity, duration int,
+	padForNote func(byte) int, padToNote func(int) byte) []seq.Event {
+	type key struct {
+		tick uint32
+		pad  int
+	}
+	have := make(map[key]bool, len(events))
+	for _, ev := range events {
+		if ev.IsNote() {
+			have[key{ev.Tick, padForNote(ev.Note)}] = true
+		}
+	}
+	out := events
+	for _, t := range targets {
+		k := key{t.at(ticksPerStep), t.Pad}
+		if have[k] {
+			continue
+		}
+		have[k] = true
+		out = append(out, seq.Event{
+			Tick: k.tick, Type: seq.EventNoteOn, Note: padToNote(t.Pad),
+			Velocity: byte(velocity), Duration: uint16(duration),
+		})
 	}
 	return out
 }

@@ -328,3 +328,27 @@ func TestSeqEditsIgnoreNonNoteEvents(t *testing.T) {
 		t.Errorf("delete: len %d, want 2 (only the note removed)", len(out))
 	}
 }
+
+// --- seqMultiAdd (Draw tool) ---
+
+func TestSeqMultiAdd_AddsOnlyToEmptySteps(t *testing.T) {
+	events := []seq.Event{ev(0, 0)}
+	targets := []multiTarget{{Pad: 0, GlobalStep: 0}, {Pad: 1, GlobalStep: 1}, {Pad: 1, GlobalStep: 1}}
+	out := seqMultiAdd(events, targets, 24, 100, 23, chromatic, chromaticNote)
+	if len(out) != 2 {
+		t.Fatalf("len = %d, want 2 (existing note kept, one added): %+v", len(out), out)
+	}
+	added := out[1]
+	if added.Tick != 24 || chromatic(added.Note) != 1 || added.Velocity != 100 || added.Duration != 23 {
+		t.Errorf("added = %+v", added)
+	}
+}
+
+func TestSeqMultiDelete_UsesRawTickForOffGridNote(t *testing.T) {
+	events := []seq.Event{ev(30, 0), ev(48, 0)}
+	tick := 30
+	out := seqMultiDelete(events, []multiTarget{{Pad: 0, GlobalStep: 1, Tick: &tick}}, 24, chromatic)
+	if len(out) != 1 || out[0].Tick != 48 {
+		t.Errorf("unexpected result: %+v", out)
+	}
+}

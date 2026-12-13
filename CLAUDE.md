@@ -86,7 +86,7 @@ Vanilla JS globals — no bundler. Files are loaded in order via `<script>` tags
 | `card_sync.js` | `CardSync` — Get from MPC / Send to MPC buttons, Send label, progress panel (`#card-panel`) with the conflict question |
 | `audio.js` | `AudioPlayer` — Web Audio API playback, cache, pad invalidation |
 | `tabs.js` | `TabManager` — tab open/close/highlight, fetch-based tab activation |
-| `sequencer.js` | `SequencePlayer` / `SequenceEditor` — step grid playback and editing; step grid keys (one Tab stop; arrows/Home/End move the cursor, folded banks skipped; Enter adds/removes a note in Insert mode or opens Event Details in Edit mode; Delete removes; Space plays the row's pad) |
+| `sequencer.js` | `SequencePlayer` / `SequenceEditor` — step grid playback and editing; step grid keys (one Tab stop; arrows/Home/End move the cursor, folded banks skipped; Enter adds/removes a note in Insert mode or opens Event Details in Edit mode; Delete removes; Space plays the row's pad); mouse tool switch after the name (`setPen`: Off = double-click places/erases, Draw/Erase = click or drag, one `multi_add`/`multi_delete` per stroke) |
 | `wav_detail_player.js` | WAV detail panel transport controls |
 | `wav_waveform.js` | WAV detail panel waveform canvas |
 | `waveform.js` | Slicer waveform canvas |

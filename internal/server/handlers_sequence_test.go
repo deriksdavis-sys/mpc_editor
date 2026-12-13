@@ -1120,3 +1120,37 @@ func TestSequencePagePartialFileHX(t *testing.T) {
 		t.Errorf("HX error reply has no error box with the file path:\n%.300s", body)
 	}
 }
+
+func TestHandleSequenceEventEdit_MultiAdd(t *testing.T) {
+	srv := testServer(t)
+	tmp := makeTestSeq(t)
+	form := url.Values{
+		"path":   {tmp},
+		"action": {"multi_add"},
+		"events": {`[{"pad":0,"global_step":3},{"pad":1,"global_step":4}]`},
+	}
+	req := httptest.NewRequest("POST", "/sequence/event/edit", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d, body: %s", w.Code, w.Body.String())
+	}
+	if n := strings.Count(w.Body.String(), "step-active"); n < 2 {
+		t.Errorf("step-active count = %d, want at least 2", n)
+	}
+}
+
+func TestHandleSequenceEventEdit_MultiAddBadJSON(t *testing.T) {
+	srv := testServer(t)
+	tmp := makeTestSeq(t)
+	form := url.Values{"path": {tmp}, "action": {"multi_add"}, "events": {`not json`}}
+	req := httptest.NewRequest("POST", "/sequence/event/edit", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", w.Code)
+	}
+}

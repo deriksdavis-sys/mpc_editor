@@ -45,3 +45,24 @@ Piano-roll view keys; transport shortcuts.
    and the edit logic lives in sequencer.js.
 3. Sequencer button opens a sequence in a main-page tab. — Rejected: the user
    asked for a button like Slicer, which is a separate page.
+
+## Mouse tool: Off / Draw / Erase (approved 2026-12-12)
+
+The user wants to draw and erase notes with the mouse without guessing what
+a click will do.
+
+- A switch right after the sequence name: **Off**, **Draw**, **Erase**.
+  Off is the default and the state at every page load.
+- **Off** (View or Edit mode): a double-click places a note on an empty step
+  (velocity 100) or erases the note there. Single clicks act as before.
+- **Draw**: a click places a note; a click on a note keeps it. A drag places
+  a note on every step under the pointer. The notes show at once and are
+  saved as one change (`multi_add`) on release.
+- **Erase**: the same for removing notes (`multi_delete`; off-grid notes are
+  matched by their raw tick).
+- Draw / Erase select Insert mode; Off selects View. Moving notes is done in
+  Edit mode only; the Insert-mode drag-to-move is gone.
+- Keyboard: Enter places a note in Draw and erases one in Erase.
+- Builder's call: the Insert button selects Draw, so "Insert with the switch
+  at Off" never happens (it would make a single click and a double-click
+  both edit). Leaving Insert for Edit or View sets the switch to Off.

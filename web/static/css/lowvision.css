@@ -321,3 +321,7 @@ body.lv #seq-step-grid .step-cell:focus {
     outline: calc(3px * var(--ui-scale, 1)) solid #ffd400;
     outline-offset: calc(-3px * var(--ui-scale, 1));
 }
+
+/* Off / Draw / Erase switch: yellow when chosen. */
+body.lv .seq-pen-btn.active { background: #ffd400; color: #000; border-color: #ffd400; }
+body.lv #seq-step-grid .step-cell.step-pending { background-color: #ffd400 !important; }

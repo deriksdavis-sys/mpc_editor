@@ -603,6 +603,7 @@ const SequencePlayer = (function() {
         renderGridRuler();
         if (document.getElementById('seq-step-grid')) SequenceEditor.activate();
         SequenceEditor.restoreSnapBtn();
+        SequenceEditor.restoreModeButtons(); // highlight View (and pen Off) at load
         SequenceEditor.restoreGridCursor();
     });
 
@@ -1001,9 +1002,6 @@ const SequenceEditor = (function() {
     var dragOverCell = null;
 
     // --- grid insert drag state ---
-    var gridInsert = null; // { pad, step, bar, fromActive, el, moved }
-    var gridInsertOverCell = null;
-    var gridInsertHandled = false; // suppresses click after mouseup
 
     // --- piano roll drag state ---
     var contDrag = null; // { pad, gs, tick, el, startX, ticksPerStep, ticksPerBar, isMulti }
@@ -1207,6 +1205,9 @@ const SequenceEditor = (function() {
 
     function setMode(m, btn) {
         mode = m;
+        // The pen is on only in Insert mode; the Insert button means Draw.
+        if (m !== 'insert') pen = 'off';
+        else if (pen === 'off') pen = 'draw';
         restoreModeButtons();
         var grid = getGrid();
         if (grid) grid.setAttribute('data-seq-mode', m);
@@ -1218,6 +1219,11 @@ const SequenceEditor = (function() {
         document.querySelectorAll('.seq-mode-btn').forEach(function(b) { b.classList.remove('active'); });
         var active = document.querySelector('.seq-mode-btn--' + mode);
         if (active) active.classList.add('active');
+        document.querySelectorAll('.seq-pen-btn').forEach(function(b) {
+            var on = b.classList.contains('seq-pen-btn--' + pen);
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         var grid = getGrid();
         if (grid) grid.setAttribute('data-seq-mode', mode);
         var contView = document.getElementById('seq-continuous-view');
@@ -1232,44 +1238,83 @@ const SequenceEditor = (function() {
         var cell = e.target.closest('#seq-step-grid .step-cell');
         if (!cell) return;
         if (drag) return; // ignore clicks that follow an edit-mode drag
-        if (gridInsertHandled) { gridInsertHandled = false; return; } // handled by mousedown/mouseup drag
+        // Plain clicks are pen strokes (mousedown/mouseup below); Ctrl+click selects.
         if (e.ctrlKey || e.metaKey) {
             if (cell.classList.contains('step-active')) {
                 if (isInSelection(cell)) { removeFromSelection(cell); } else { addToSelection(cell); }
             }
-            return;
         }
-        var pad = parseInt(cell.dataset.pad);
-        var step = parseInt(cell.dataset.step);
-        var bar = parseInt(cell.dataset.bar) || 1;
-        var params = { action: 'toggle', pad: pad, step: step, bar: bar, velocity: 100, duration: 23 };
-        // If the event sits off-grid, pass its raw tick so the backend can locate it.
-        if (cell.classList.contains('step-active') && cell.dataset.tick) {
-            params.tick = parseInt(cell.dataset.tick);
-        }
-        postEdit(params);
     });
 
-    // ---- insert mode: mousedown → drag to position, mouseup to commit ----
+    // ---- pen: Off / Draw / Erase switch after the sequence name ----
+    // Draw and Erase are Insert mode: a click or a drag over steps adds (Draw)
+    // or removes (Erase) notes, shown at once and saved as one change on
+    // release. Off (the default, any other mode): double-click places or
+    // erases one note.
+
+    var pen = 'off'; // 'off' | 'draw' | 'erase'
+    var stroke = null; // { cells: [] } while the mouse button is held
+
+    function setPen(p) {
+        pen = p;
+        setMode(p === 'off' ? 'view' : 'insert');
+    }
+
+    function noteTarget(cell) {
+        var t = { pad: parseInt(cell.dataset.pad), global_step: getGlobalStep(cell) };
+        if (cell.dataset.tick) t.tick = parseInt(cell.dataset.tick); // off-grid notes
+        return t;
+    }
+
+    // penApply adds (draw) or removes (erase) the notes of cells in one change.
+    function penApply(cells, kind) {
+        var targets = cells.map(noteTarget).filter(function(t) { return t.pad >= 0 && t.global_step >= 0; });
+        if (targets.length === 0) return;
+        postEdit({ action: kind === 'draw' ? 'multi_add' : 'multi_delete', events: JSON.stringify(targets) });
+    }
+
+    function strokeVisit(cell) {
+        if (!stroke || !cell || stroke.cells.indexOf(cell) >= 0) return;
+        var active = cell.classList.contains('step-active');
+        if (pen === 'draw' && !active) {
+            cell.classList.add('step-active', 'step-pending');
+            stroke.cells.push(cell);
+        } else if (pen === 'erase' && active) {
+            cell.classList.add('step-erasing');
+            stroke.cells.push(cell);
+        }
+    }
 
     document.addEventListener('mousedown', function(e) {
-        if (!_editorActive) return;
-        if (mode === 'insert' && e.button === 0) {
-            var insertCell = e.target.closest('#seq-step-grid .step-cell');
-            if (insertCell) {
-                e.preventDefault();
-                gridInsertHandled = false;
-                gridInsert = {
-                    pad: parseInt(insertCell.dataset.pad),
-                    step: parseInt(insertCell.dataset.step),
-                    bar: parseInt(insertCell.dataset.bar) || 1,
-                    fromActive: insertCell.classList.contains('step-active'),
-                    el: insertCell,
-                    moved: false
-                };
-                return;
-            }
-        }
+        if (!_editorActive || mode !== 'insert' || pen === 'off' || e.button !== 0) return;
+        if (e.ctrlKey || e.metaKey) return;
+        var cell = e.target.closest('#seq-step-grid .step-cell');
+        if (!cell) return;
+        e.preventDefault();
+        stroke = { cells: [] };
+        strokeVisit(cell);
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (!stroke) return;
+        var el = document.elementFromPoint(e.clientX, e.clientY);
+        strokeVisit(el && el.closest('#seq-step-grid .step-cell'));
+    });
+
+    document.addEventListener('mouseup', function() {
+        if (!stroke) return;
+        var cells = stroke.cells;
+        stroke = null;
+        penApply(cells, pen);
+    });
+
+    document.addEventListener('dblclick', function(e) {
+        if (!_editorActive || mode === 'insert') return;
+        var cell = e.target.closest('#seq-step-grid .step-cell');
+        if (!cell) return;
+        e.preventDefault();
+        clearSelection();
+        penApply([cell], cell.classList.contains('step-active') ? 'erase' : 'draw');
     });
 
     // ---- edit mode: mouse-drag to move ----
@@ -1302,20 +1347,7 @@ const SequenceEditor = (function() {
 
     document.addEventListener('mousemove', function(e) {
         if (!_editorActive) return;
-        if (!drag && !contDrag && !contInsert && !gridInsert) return;
-
-        if (gridInsert) {
-            var elgi = document.elementFromPoint(e.clientX, e.clientY);
-            var nextCell = elgi && elgi.closest('#seq-step-grid .step-cell');
-            var different = nextCell && nextCell !== gridInsert.el;
-            if (different) gridInsert.moved = true;
-            var target = different ? nextCell : null;
-            if (target !== gridInsertOverCell) {
-                if (gridInsertOverCell) gridInsertOverCell.classList.remove('step-drop-target');
-                gridInsertOverCell = target;
-                if (gridInsertOverCell) gridInsertOverCell.classList.add('step-drop-target');
-            }
-        }
+        if (!drag && !contDrag && !contInsert) return;
 
         if (contDrag) {
             // Track which row the cursor is over.
@@ -1465,35 +1497,6 @@ const SequenceEditor = (function() {
         }
 
         // Grid insert drag commit
-        if (gridInsert) {
-            if (gridInsertOverCell) { gridInsertOverCell.classList.remove('step-drop-target'); }
-            var destCell = (gridInsert.moved && gridInsertOverCell) ? gridInsertOverCell : null;
-            var savedGI = gridInsert;
-            gridInsert = null;
-            gridInsertOverCell = null;
-            gridInsertHandled = true;
-
-            if (destCell) {
-                var giToPad = parseInt(destCell.dataset.pad);
-                var giToStep = parseInt(destCell.dataset.step);
-                var giToBar = parseInt(destCell.dataset.bar) || 1;
-                if (savedGI.fromActive) {
-                    var giMoveParams = {
-                        action: 'move',
-                        from_pad: savedGI.pad, from_step: savedGI.step, from_bar: savedGI.bar,
-                        to_pad: giToPad, to_step: giToStep, to_bar: giToBar
-                    };
-                    if (savedGI.el.dataset.tick) giMoveParams.from_tick = parseInt(savedGI.el.dataset.tick);
-                    postEdit(giMoveParams);
-                } else {
-                    postEdit({ action: 'toggle', pad: giToPad, step: giToStep, bar: giToBar, velocity: 100, duration: 23 });
-                }
-            } else {
-                postEdit({ action: 'toggle', pad: savedGI.pad, step: savedGI.step, bar: savedGI.bar, velocity: 100, duration: 23 });
-            }
-            return;
-        }
-
         if (!drag) return;
 
         var fromPad = drag.pad;
@@ -1879,9 +1882,12 @@ const SequenceEditor = (function() {
     // Called on window blur (mouse released outside window) and on HTMX grid
     // swaps so drag state never outlives the DOM elements it references.
     function cancelAllDrags() {
-        if (gridInsert) {
-            if (gridInsertOverCell) { gridInsertOverCell.classList.remove('step-drop-target'); gridInsertOverCell = null; }
-            gridInsert = null;
+        if (stroke) {
+            stroke.cells.forEach(function(c) {
+                c.classList.remove('step-pending', 'step-erasing');
+                if (!c.dataset.vel) c.classList.remove('step-active');
+            });
+            stroke = null;
         }
         if (drag) {
             if (drag.el) drag.el.classList.remove('step-dragging');
@@ -1983,7 +1989,12 @@ const SequenceEditor = (function() {
             SequenceEditor.previewPad(parseInt(cell.dataset.pad));
         } else if (key === 'Enter') {
             if (mode === 'insert') {
-                cellEdit(cell);
+                var has = cell.classList.contains('step-active');
+                if ((pen === 'draw' && !has) || (pen === 'erase' && has)) {
+                    placeCursor(cell, false);
+                    refocusGrid = true;
+                    penApply([cell], pen);
+                }
             } else if (mode === 'edit' && cell.classList.contains('step-active')) {
                 clearSelection();
                 detailPad = parseInt(cell.dataset.pad);
@@ -2022,6 +2033,7 @@ const SequenceEditor = (function() {
         toggleSnap: toggleSnap,
         restoreSnapBtn: restoreSnapBtn,
         restoreGridCursor: restoreGridCursor,
+        setPen: setPen,
         adjustBars: adjustBars,
         cancelAllDrags: cancelAllDrags
     };

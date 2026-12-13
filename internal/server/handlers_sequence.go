@@ -265,6 +265,15 @@ func (s *Server) handleSequenceEventEdit(w http.ResponseWriter, r *http.Request)
 		}
 		sequence.Events = seqMultiDelete(sequence.Events, targets, gp.TicksPerStep, padForNote)
 
+	case "multi_add":
+		targets, err := parseMultiTargets(r)
+		if err != nil {
+			http.Error(w, "events: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		sequence.Events = seqMultiAdd(sequence.Events, targets, gp.TicksPerStep,
+			parseIntParam(r, "velocity", 100), parseIntParam(r, "duration", 23), padForNote, padToNoteFn)
+
 	case "multi_move":
 		targets, err := parseMultiMoveTargets(r)
 		if err != nil {

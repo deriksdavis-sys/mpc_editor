@@ -61,7 +61,7 @@ On startup, the session restores the last-opened program and workspace from `Pre
 | `GET /` | Main layout + detail panel |
 | `GET /sequence?path=...` | Sequence step grid (HTMX partial or full page) |
 | `GET /sequencer` | Sequencer button: 303 to the sequence used last (app setting `sequencer.last`, set when a sequence opens as a page or a tab); otherwise a page listing the workspace's sequences with a New sequence box |
-| `POST /sequence/event/edit` | Toggle / move / delete / multi-select operations on events |
+| `POST /sequence/event/edit` | Toggle / move / delete / multi-select operations on events; `multi_add` places notes on empty steps only (Draw tool); `multi_delete` targets may carry a raw `tick` for off-grid notes |
 | `POST /sequence/toggle-loop` | Toggle the loop flag; returns JSON `{"loop":bool}` |
 | `GET /sequence/events` | JSON event list for JS playback engine |
 | `GET /api/file/stamp` | `{"stamp":"<modtime>-<size>"}` for a workspace file; the live view polls it to redraw a sequence another program changed (403 outside the workspace) |
